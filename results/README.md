@@ -88,6 +88,31 @@ results. All 19 rules, all weights and all colors match the paper.
 **How later tests change the picture.** In the Witvliet animals (below), the dark-blue loops of inx-12, inx-19 and unc-9
 hold up, the inx-10 hub does not, and inx-9/inx-17 holds at the cross-validated alpha.
 
+### The same figure for the Witvliet adults
+
+![Fig. 5 for the Witvliet adults](figures/fig5_rule_network_witvliet.png)
+
+Drawn the same way from the two Witvliet et al. 2021 adults (`src/plot_fig5.py`), at alpha = 0.215 like the Cook
+figure so the weights can be compared. Differences in how to read it:
+- A rule is drawn if z >= 2 in at least one adult and at least one gap junction exists where it applies.
+- **Dark blue:** significant in both adults (11 rules). **Light blue:** in one adult only (13).
+- **The number** is the weight, averaged over the adults where the rule is significant. **Bold** numbers are rules
+  that are also in Cook's Fig. 5 (9 of the 24).
+- The boxes are regrouped by connected rules, as the paper does, because the network differs from Cook's.
+
+**Compared with Cook's Fig. 5:**
+- **The inx-10 hub is gone.** Only its loop remains (0.35); the Cook links of inx-10 with inx-2, inx-3, inx-5 and
+  inx-11 have no support here.
+- **inx-8 becomes the hub** of the top group, linking inx-17, inx-13, inx-6 and inx-7. Cook's top chain is partly kept:
+  inx-8/inx-13 is in both (bold), and inx-13 links to inx-12 instead of inx-8.
+- **New groups:** inx-2/che-7 (0.33, both adults); inx-9/unc-9 (0.08); an inx-1 group (inx-1 with inx-18, inx-11 and
+  inx-5) in which only inx-1/inx-18 is shared with Cook. inx-1, inx-5 and inx-11 are each expressed in 1-4 neurons,
+  so these rules rest on very few gap junctions.
+- **Loops again dominate:** 8 of the 11 dark-blue rules are loops. Three of the five experimentally known rules
+  appear (inx-19, unc-9 and inx-6 loops); inx-3/inx-3 and inx-10/inx-11 do not.
+- **inx-2/inx-2 (0.63)** is the thickest loop, but inx-2 is expressed only in AVKL and AVKR, so it describes a single
+  left/right pair of neurons.
+
 ## SI figures (`figures/`)
 
 `src/plot_si_figures.py` recreates SI Figs. S2-S6 from our data (S1 is a schematic). `src/check_against_si.py` reads the

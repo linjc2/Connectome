@@ -149,7 +149,7 @@ equally (so the inx-5 and inx-11 rows of O are identical) and shrinks weakly sup
 
 **5. Choose α.** α is chosen by generalized cross-validation: the α that minimizes r²/τ² (see the glossary), which
 estimates how well the model would predict data it has not seen. The minimum is at **α = 0.215 for Cook** and
-**α = 0.12 for Varshney** ([`results/figures/figS2_alpha_selection.png`](../results/figures/figS2_alpha_selection.png)).
+**α = 0.12 for Varshney** ([`results/figures/figS2_alpha_selection.png`](../results/figures/figS2_alpha_selection.png)). How the score is computed: [Choosing α: generalized cross-validation](#choosing-α-generalized-cross-validation).
 
 **6. Test significance.** A large weight could be a coincidence, for example if a gene is common among neurons that
 happen to touch many others. To test this, the connectome is compared with randomized versions that keep each neuron's
@@ -238,6 +238,47 @@ rules with little data behind them are pulled toward 0.
   while rules backed by few are shrunk a lot (inx-10/inx-2, 7 pairs: 1.10 → 0.66). This is the penalty doing its job:
   it trusts weights only as far as the data supports them.
 - α itself is chosen by generalized cross-validation (step 5 and SI Fig. S2).
+
+### Choosing α: generalized cross-validation
+
+**The goal.** α trades off two errors. Too small, and the 324 weights chase noise in the data (overfitting); too large,
+and every weight is shrunk toward 0 so real rules are lost (underfitting). The right α is the one whose fitted model
+best predicts gap junctions it has *not* seen.
+
+**The idea: leave one out.** Hide one touching neuron pair, fit O on the other 11,148, predict the hidden pair's b′
+(1 = gap junction, 0 = none), and record the squared error. Repeat for all 11,149 pairs and average. The α with the
+smallest average error predicts new data best. Doing this literally would take 11,149 fits per α.
+
+**The shortcut.** For ridge regression the prediction is linear in the data, b̂′ = H b′, with the "hat matrix"
+H = K′(K′ᵀK′ + αI)⁻¹K′ᵀ. Its diagonal entry H<sub>ii</sub> is how much pair *i* influences its own prediction, and the
+leave-one-out error is exactly (b′<sub>i</sub> − b̂′<sub>i</sub>) / (1 − H<sub>ii</sub>), from a single fit. Generalized
+cross-validation (GCV) replaces every H<sub>ii</sub> by their average, trace(H)/n, which gives
+
+$$\text{GCV}(\alpha) = \frac{n\,\lVert b' - \hat b' \rVert^2}{\big(n - \operatorname{trace}(H)\big)^2} \;\propto\; \frac{r^2}{\tau^2}$$
+
+with n = 11,149 touching pairs. This is the r²/τ² in the authors' `SCM_alpha.py` (and our `alpha_scan`):
+- **r²** = ‖b′ − b̂′‖²: how badly the model fits the data it was trained on. It grows with α.
+- **τ** = n − trace(H): the number of data points "left over" after fitting. trace(H) is the **effective number of
+  rules** the model uses, which falls as α grows:
+
+| α | Effective number of rules, trace(H) (of 324) |
+|---|---|
+| 0.001 | 282 (the rank of K′ᵀK′) |
+| 0.12 (Varshney) | 274 |
+| 0.215 (Cook) | 270 |
+| 6.31 (Witvliet adult 2) | 193 |
+| 15.85 (Witvliet adult 1) | 156 |
+| 100 | 82 |
+
+Dividing by τ² penalizes a model that fits well only because it uses many effective rules. Its minimum balances fit
+against complexity.
+
+**How it is measured here.** r²/τ² is computed on a grid of α values (`src/plot_si_figures.py`, `src/select_alpha.py`)
+and the α at the minimum is used: 0.215 for Cook (as the paper reports), 0.12 for Varshney, 15.85 and 6.31 for the
+Witvliet adults. No data is actually held out and nothing is random, so the result is the same on every run. The
+curves are flat near their minimum (for Witvliet, α = 0.215 scores within 1% of the best), which is why results are also
+checked at a fixed α. The score measures how well 0/1 gap junctions are predicted; it is separate from the z-scores,
+which are computed afterwards at the chosen α.
 
 ### The code, line by line (`src/scm.py`)
 
