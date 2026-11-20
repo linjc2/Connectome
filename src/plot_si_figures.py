@@ -28,16 +28,16 @@ _rdbu = plt.get_cmap("RdBu_r")(np.linspace(0, 1, 256))
 PALE_RDBU = ListedColormap(0.45 * _rdbu + 0.55 * np.array([1, 1, 1, 1]))
 
 
-def contact_design(B):
+def contact_design(B, C=C):
     """Rows of kron(X, X) and entries of B for contacting pairs only (as in SCM_alpha.py)."""
     k = np.kron(X, X)
     keep = C.flatten() == 1
     return k[keep], B.flatten()[keep]
 
 
-def alpha_scan(B, alphas):
+def alpha_scan(B, alphas, C=C):
     """Generalized cross-validation score r^2 / tau^2 for each alpha (SCM_alpha.py)."""
-    kp, bp = contact_design(B)
+    kp, bp = contact_design(B, C)
     kk = kp.T @ kp
     scores = []
     for a in alphas:

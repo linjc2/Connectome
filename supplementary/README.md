@@ -249,12 +249,43 @@ best predicts gap junctions it has *not* seen.
 (1 = gap junction, 0 = none), and record the squared error. Repeat for all 11,149 pairs and average. The α with the
 smallest average error predicts new data best. Doing this literally would take 11,149 fits per α.
 
-**The shortcut.** For ridge regression the prediction is linear in the data, b̂′ = H b′, with the "hat matrix"
-H = K′(K′ᵀK′ + αI)⁻¹K′ᵀ. Its diagonal entry H<sub>ii</sub> is how much pair *i* influences its own prediction, and the
-leave-one-out error is exactly (b′<sub>i</sub> − b̂′<sub>i</sub>) / (1 − H<sub>ii</sub>), from a single fit. Generalized
-cross-validation (GCV) replaces every H<sub>ii</sub> by their average, trace(H)/n, which gives
+**The shortcut.** For ridge regression the prediction is linear in the data: b̂′ = H b′, with the "hat matrix"
+H = K′(K′ᵀK′ + αI)⁻¹K′ᵀ.
 
-$$\text{GCV}(\alpha) = \frac{n\,\lVert b' - \hat b' \rVert^2}{\big(n - \operatorname{trace}(H)\big)^2} \;\propto\; \frac{r^2}{\tau^2}$$
+*What the symbols are.*
+- b′ is the observed data, one entry for each of the n = 11,149 touching pairs: 1 if they share a gap junction, 0 if
+  not.
+- b̂′ ("b-hat") is the model's prediction for the same pairs. A hat is the usual mark for "predicted" or "estimated".
+  The predictions are scores rather than 0/1. A high score means the pair's genes make a gap junction likely.
+- H is an n × n table, called the hat matrix because it "puts the hat on" b′.
+
+*Where it comes from.* Fitting and predicting are two steps:
+1. Fit the rules from the data: o = (K′ᵀK′ + αI)⁻¹K′ᵀ b′.
+2. Predict every pair from the rules: b̂′ = K′ o. (Row *i* of K′ lists the gene combinations present at pair *i*.
+   Multiplying by o adds up the weights of those combinations.)
+
+Putting step 1 into step 2 gives b̂′ = [K′(K′ᵀK′ + αI)⁻¹K′ᵀ] b′, and the bracket is H.
+
+*Why it helps.*
+- **H depends only on X, C and α**, not on which pairs have gap junctions. It's a fixed machine that turns any data
+  vector directly into predictions.
+- **Every prediction is a weighted sum of all the observations:** b̂′<sub>i</sub> = Σ<sub>j</sub> H<sub>ij</sub>
+  b′<sub>j</sub>. H<sub>ij</sub> is large when pairs *i* and *j* involve similar gene combinations. So a pair is
+  predicted to have a gap junction when pairs with similar genes have one.
+- **The diagonal entry H<sub>ii</sub> is how much pair *i*'s own data counts toward its own prediction.** It's a
+  measure of self-influence, or how much the model can "memorize" that pair. A pair whose gene combination is rare has
+  a large H<sub>ii</sub>, because few other pairs inform its rules. A common combination has a small one.
+- **Leave-one-out from a single fit.** Removing pair *i* from the fit would remove exactly its self-influence. The
+  algebra shows the leave-one-out error is (b′<sub>i</sub> − b̂′<sub>i</sub>) / (1 − H<sub>ii</sub>). This is the
+  ordinary error inflated by how much the pair influenced itself, so all 11,149 hidden-pair errors come from one fit.
+- **trace(H), the sum of the diagonal, is the total self-influence**, i.e. the effective number of rules (see the
+  table below). With α → 0 and no shrinkage it equals the number of independent rules, 282. As α grows the weights
+  are shrunk and it falls.
+
+Generalized cross-validation (GCV) replaces every H<sub>ii</sub> by their average, trace(H)/n. This makes the score
+more stable and cheaper, and gives
+
+$$\text{GCV}(\alpha) = \frac{n\,\lVert b' - \hat b' \rVert^2}{\big(n - \mathrm{trace}(H)\big)^2} \;\propto\; \frac{r^2}{\tau^2}$$
 
 with n = 11,149 touching pairs. This is the r²/τ² in the authors' `SCM_alpha.py` (and our `alpha_scan`):
 - **r²** = ‖b′ − b̂′‖²: how badly the model fits the data it was trained on. It grows with α.
@@ -410,7 +441,8 @@ junctions. Reporters can miss expression, one likely reason 43 neurons show no i
   the two separate shows how much rules vary between individual worms, a baseline for judging the comparison with Cook.
 - **Can left/right partners bias the rules?** Yes. Partners have identical expression in X and often share a gap
   junction, so one AVAL-AVAR link counts as evidence for every same-gene rule the pair shares. Same-gene rules may partly
-  reflect "partners connect" rather than innexin docking; rerunning without partner pairs would test this.
+  reflect "partners connect" rather than innexin docking. Refitting without same-class pairs confirms it: significant
+  same-gene rules across the four connectomes drop from 37 to 5 (see `results/README.md`).
 - **Why are the inx-5 and inx-11 rows identical?** Both genes are expressed only in DVC, so the data cannot separate
   them, and ridge regression splits their weight equally.
 

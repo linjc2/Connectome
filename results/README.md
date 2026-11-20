@@ -1,5 +1,24 @@
 # SCM results (alpha = 0.215, Cook GJ connectome, 185 anterior neurons)
 
+## In short
+
+- **Reproduction.** The model is rebuilt in Python 3 and reproduces the paper exactly: the 19 rules from the Cook
+  connectome, the 12 shared with Varshney, every table printed in the SI (Figs. S3, S4, S6) and the main-text Fig. 5.
+  Both gap-junction inputs are rebuilt from public raw data with zero differences.
+- **How a rule is found.** Neurons that touch can form a gap junction (B). Each neuron expresses some of 18 innexin
+  genes (X). The model fits one weight per pair of genes (O) so that the genes of two touching neurons predict whether
+  they are connected, then asks how far each weight is from random wiring (z-score). z >= 2 counts as a rule.
+- **Replication in new animals.** In the two Witvliet et al. 2021 adults, 5-8 of the 19 rules hold. The rules that hold
+  are almost all same-gene rules (e.g. inx-12 neurons connect to inx-12 neurons); most different-gene rules do not.
+- **Contacts of the new animals.** Refitting Witvliet with its own adjusted contact matrix (adding pairs joined by a
+  synapse) keeps all their gap junctions and changes the rules by at most one per adult.
+- **Caveat: same-class neurons.** Expression is known only per neuron class, so the two (or more) neurons of a class,
+  such as AVAL and AVAR, look genetically identical, and they are often connected. Removing these same-class pairs
+  drops the significant same-gene rules from 37 to 5 across the four connectomes. The data cannot tell "neurons of a
+  class connect" apart from "neurons with the same innexin connect".
+- **Most robust different-gene rule:** inx-8/inx-13, significant in 3 of 4 connectomes once same-class pairs are
+  removed.
+
 Code: `src/scm.py` (Python 3 port of the authors' SCM_alpha*.py), `src/alpha_matrix.cpp` (authors' randomization, unchanged),
 `src/build_cook_B.py` (rebuilds B from Cook 2019 SI 5). Compile: `g++ -O3 -o results/bin/alpha_matrix.out src/alpha_matrix.cpp`.
 
@@ -85,8 +104,10 @@ results. All 19 rules, all weights and all colors match the paper.
   consistent effect is still unlikely to be chance.
 - **Not shown:** negative ("avoid") rules, such as inx-9/inx-12 (z = -3.8), and rules with 0 < z < 2.
 
-**How later tests change the picture.** In the Witvliet animals (below), the dark-blue loops of inx-12, inx-19 and unc-9
-hold up, the inx-10 hub does not, and inx-9/inx-17 holds at the cross-validated alpha.
+**How later tests change the picture.** In the Witvliet animals, the dark-blue loops of inx-12, inx-19 and unc-9 hold
+up, the inx-10 hub does not, and inx-9/inx-17 holds at the cross-validated alpha. Removing same-class neuron pairs
+(see the last section) removes most of the loops, while inx-8/inx-13 (the light-blue link in the top chain) becomes
+one of the strongest rules.
 
 ### The same figure for the Witvliet adults
 
@@ -190,7 +211,8 @@ Same 185 neurons and the authors' C and X; only B changes. The three kinds of co
 ![Rules across connectomes](figures/rules_across_connectomes_gcv.png)
 
 **Findings.**
-- The strongest rules replicate in new animals: inx-12/inx-12, inx-19/inx-19 and unc-9/unc-9 are significant in all
+- The strongest rules replicate in new animals (but see the same-class test below, which shows they rest on
+  gap junctions between neurons of the same class): inx-12/inx-12, inx-19/inx-19 and unc-9/unc-9 are significant in all
   four connectomes at both alpha choices, and inx-7/inx-7, inx-13/inx-13, inx-18/inx-18 and inx-2/inx-2 in at least 3.
 - Nearly all replicated rules are same-gene (homotypic). The only different-gene rule in all four is inx-9/inx-17, and
   only at the cross-validated alpha. Most of Cook's heterotypic rules (e.g. inx-10 with inx-2, inx-3, inx-5, inx-11) are
@@ -216,5 +238,86 @@ Same 185 neurons and the authors' C and X; only B changes. The three kinds of co
    gene, 13-24% (unc-9) to 30-45% (inx-19) are between partners. Same-gene rules may therefore partly reflect "left and
    right partners connect" rather than innexin docking.
 3. **C comes from the old animals.** Contacts differ between individuals; 17 and 21 Witvliet gap junctions fall
-   outside C and are dropped.
+   outside C and are dropped. Refitting with a Witvliet-adjusted C keeps them and changes almost nothing (see the
+   next section).
 4. **Less data.** With half as many gap junctions as Cook, weak rules can fail to replicate for lack of power.
+
+## A Witvliet-adjusted contact matrix C
+
+**Why.** C (which neurons touch) was measured in the White et al. animals, but Witvliet's worms are different
+individuals. 17 (adult 1) and 21 (adult 2) of their gap junctions join neurons that do not touch in C, so they were
+dropped from the main analysis. Witvliet's own contact data is not published in a ready-to-use form.
+
+**How** (`src/build_witvliet_C.py`). Two neurons that share a synapse of any kind must touch, so for each adult:
+1. Start from the authors' C (5,592 contacts, counting self-contacts).
+2. Add every pair joined by a chemical or electrical synapse in that adult that C lacks: 143 pairs in adult 1 (17 with
+   a gap junction, 126 chemical only) and 125 in adult 2 (21 and 104).
+3. Remove the contacts of the 5 neurons missing from Witvliet's reconstruction (SABD, VB01, VB02, VC01, VD01;
+   116 contacts). Otherwise they would count as "touching, no gap junction" although nobody looked.
+4. B = that adult's gap junctions, now all kept: 267 and 304 links (250 and 283 with the authors' C).
+
+The model is then rerun unchanged (`select_alpha.py` and `scm.py` with the new C) and compared with
+`src/compare_witvliet_C.py`. The results are in `witvliet_adult{1,2}_ownC/` and `witvliet_ownC_comparison.csv`.
+
+**Limit.** Contacts can only be added. A pair that touched in the White animals but not in Witvliet's stays in C,
+and chemical synapses reveal only some of the contacts. A full contactome would need Witvliet's 3-D segmentation.
+
+**Result: the rules barely change.**
+
+| Adult | α (cross-validated) | Rules, authors' C → own C | Change |
+|---|---|---|---|
+| 1 | 15.85 → 15.85 | 21 → 22 | gained inx-8/inx-8 |
+| 2 | 6.31 → 7.94 | 22 → 22 | none |
+| 1, at α = 0.215 | | 21 → 22 | gained inx-6/che-7 |
+| 2, at α = 0.215 | | 19 → 18 | lost inx-6/inx-8 |
+
+- The z-scores of all 171 gene pairs correlate at 0.99 between the two versions of C, in both adults and at both α.
+- The rules shared by both adults are 13 in every case (counting all z >= 2, including rules without a gap junction
+  where they apply), and the overlap with Cook's rules is unchanged.
+- **Conclusion:** the mismatch between the old animals' contacts and Witvliet's worms is not why fewer rules replicate.
+  The same-class confound (next section) matters far more.
+
+## Do same-class neurons drive the same-gene rules?
+
+X records expression per neuron class, so two neurons of the same class (left/right partners like AVAL and AVAR, or
+the six IL1 neurons) have the same or nearly the same row in X, and they often share a gap junction. Such a pair
+switches on every same-gene rule its genes allow, so "neurons of a class connect to each other" could look like
+"inx-12 connects to inx-12". `src/no_partner_test.py` removes these pairs from C (so from the fit and the
+randomization) and refits all four connectomes at the alphas of the main analysis.
+
+- `lr`: the 83 left/right partner pairs (64 touch). Removes 38 of Cook's 601 gap junctions, 36 of Varshney's 301, 30
+  and 31 of Witvliet's. Results: `no_partners/`.
+- `class`: all 160 same-class pairs, also dorsal/ventral members such as IL1DL-IL1VL (113 touch). Removes 56, 50, 47
+  and 46 gap junctions. Results: `no_partners_class/`.
+
+z-scores at each connectome's cross-validated alpha (Cook, Varshney, Witvliet 1, Witvliet 2):
+
+| Rule | All pairs | Without left/right partners | Without same-class pairs |
+|------|-----------|-----------------------------|--------------------------|
+| inx-12/inx-12 | 5.6, 7.0, 9.1, 7.9 (4/4) | 3.8, 4.1, 9.5, 7.5 (4/4) | 1.6, 0.6, 3.4, 0.6 (1/4) |
+| inx-19/inx-19 | 3.4, 4.5, 7.5, 7.1 (4/4) | 1.3, 1.1, 5.2, 5.3 (2/4) | 1.4, 1.2, 5.2, 5.4 (2/4) |
+| unc-9/unc-9 | 3.1, 4.6, 5.4, 4.4 (4/4) | 1.5, 2.3, 3.6, 2.1 (3/4) | -0.1, 0.3, 1.5, 0.0 (0/4) |
+| inx-9/inx-9 | 5.0, 5.5, 1.4, 0.1 (2/4) | 4.0, 4.6, 1.7, -0.2 (2/4) | 0.4, 0.0, -2.1, -1.4 (0/4) |
+| inx-7/inx-7 | 2.4, 3.8, 2.3, 1.5 (3/4) | 1.0, 2.0, -0.7, -0.4 (0/4) | 0.9, 1.9, -0.8, -0.5 (0/4) |
+| inx-13/inx-13 | 2.4, 4.4, 3.3, 0.3 (3/4) | 0.4, 1.1, -0.8, -0.3 (0/4) | 0.2, 0.6, -0.7, -0.3 (0/4) |
+| inx-2/inx-2 | 1.6, 2.4, 2.6, 2.7 (3/4) | undefined | undefined |
+| inx-9/inx-17 | 2.5, 2.6, 2.1, 2.0 (4/4) | 2.2, 2.4, 2.8, 2.0 (4/4) | 1.6, 1.7, 2.3, 1.8 (1/4) |
+| inx-8/inx-13 | 2.8, 1.7, -1.1, 2.4 (2/4) | 3.6, 3.1, -0.7, 2.7 (3/4) | 3.7, 3.2, -0.7, 2.7 (3/4) |
+
+Significant same-gene rules summed over the four connectomes: 37 with all pairs, 13 without left/right partners,
+5 without same-class pairs. Different-gene rules: 46, 50, 48. The same holds at alpha = 0.215 for all (40, 13, 5).
+
+**Findings.**
+- **The same-gene rules rest almost entirely on gap junctions between neurons of the same class** (about 9% of Cook's
+  gap junctions, 16-19% of Witvliet's). Without them, no rule is significant in all four connectomes; inx-12/inx-12
+  falls from 4/4 to 1/4 and unc-9/unc-9 from 4/4 to 0/4. inx-2 is expressed only in AVKL and AVKR, so without that pair
+  its rule has no data at all.
+- **inx-19/inx-19 survives only in the Witvliet adults** (z = 5.2 and 5.4), not in Cook or Varshney.
+- **The most robust different-gene rule is inx-8/inx-13** (one of the paper's 19): significant in 2 of 4 with all
+  pairs (Cook, Witvliet adult 2) and in 3 of 4 once same-class pairs are removed (Varshney rises from 1.7 to 3.2).
+  Same-class pairs were hiding it rather than creating it.
+
+**What this does and does not show.** Same-class gap junctions may well be made by same-innexin channels, so removing
+them also removes real evidence; the test is conservative. What it shows is that this data cannot tell "neurons of a
+class connect to each other" apart from "neurons with the same innexin connect": with expression known only per class,
+the two predict the same gap junctions. Separating them needs expression that differs within a class, or experiments.

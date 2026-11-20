@@ -55,6 +55,28 @@ python src/compare_connectomes.py gcv
 python src/compare_connectomes.py fixed
 ```
 
+Refit both Witvliet adults with their own contact matrix (the authors' C plus every pair joined by a synapse in that
+adult, minus the 5 neurons Witvliet did not reconstruct), then compare with the authors' C:
+
+```bash
+python src/build_witvliet_C.py
+python src/select_alpha.py data/processed/B_witvliet_adult1_ownC.csv results/witvliet_adult1_ownC/alpha_scan.csv data/processed/C_witvliet_adult1.csv
+python src/select_alpha.py data/processed/B_witvliet_adult2_ownC.csv results/witvliet_adult2_ownC/alpha_scan.csv data/processed/C_witvliet_adult2.csv
+python src/scm.py data/processed/C_witvliet_adult1.csv data/processed/B_witvliet_adult1_ownC.csv data/reference_authors/INXExpressionJustContact.csv 15.849 results/witvliet_adult1_ownC
+python src/scm.py data/processed/C_witvliet_adult2.csv data/processed/B_witvliet_adult2_ownC.csv data/reference_authors/INXExpressionJustContact.csv 7.943 results/witvliet_adult2_ownC
+python src/scm.py data/processed/C_witvliet_adult1.csv data/processed/B_witvliet_adult1_ownC.csv data/reference_authors/INXExpressionJustContact.csv 0.215 results/witvliet_adult1_ownC
+python src/scm.py data/processed/C_witvliet_adult2.csv data/processed/B_witvliet_adult2_ownC.csv data/reference_authors/INXExpressionJustContact.csv 0.215 results/witvliet_adult2_ownC
+python src/compare_witvliet_C.py
+```
+
+Test whether neurons of the same class drive the same-gene rules (refits all four connectomes without left/right
+partner pairs, then without any same-class pairs):
+
+```bash
+python src/no_partner_test.py lr
+python src/no_partner_test.py class
+```
+
 Rebuild B from Cook 2019 SI 5 instead and rerun with it:
 
 ```bash
