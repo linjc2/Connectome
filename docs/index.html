@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genetic Wiring Rules</title>
+<meta name="description" content="Reproducing and testing the Spatial Connectome Model of Kovács, Barabási & Barabási (PNAS 2020): which innexin genes decide which C. elegans neurons form gap junctions?">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============================== HERO ============================== -->
+<header class="hero">
+  <div class="container">
+    <div class="top-bar">
+      <div class="badges">
+        <span class="badge blue">Reproduction · PNAS 2020</span>
+        <span class="badge">C. elegans · 185 neurons · 18 innexins</span>
+        <span class="badge green">4 connectomes · 2 new animals</span>
+      </div>
+      <button class="theme-toggle" id="themeToggle" type="button">Dark mode</button>
+    </div>
+    <h1>Which Genes Wire a Nervous System?
+      <span class="sub">Reproducing and testing the Spatial Connectome Model of gap junctions in <em>C. elegans</em></span></h1>
+    <div class="byline"><strong>Jarrett Lin</strong> · Miami University · December 2026 · based on Kovács, Barabási &amp; Barabási, <em>PNAS</em> 117(52), 2020</div>
+    <div class="abstract">
+      <span class="label">Abstract —</span> Kovács et al. built a model that reads a worm's wiring diagram alongside the genes
+      each neuron expresses, and inferred <strong>19 rules</strong> for which innexin genes let two touching neurons form a
+      gap junction. We rebuilt the model and its data from public sources and <strong>reproduced every number in the
+      paper</strong>. We then tested the rules in <strong>two new adult worms</strong> imaged a decade later by a different
+      lab. Rules between neurons expressing the <em>same</em> innexin carry over, most rules between different innexins do
+      not, and a further test shows the same-gene rules rest almost entirely on <strong>neurons of the same class</strong>
+      connecting to each other, which the current data cannot tell apart from a genetic rule.
+    </div>
+    <div class="hero-links">
+      <a class="btn" href="https://github.com/linjc2/Connectome">GitHub code &amp; data →</a>
+      <a class="btn secondary" href="https://doi.org/10.1073/pnas.2009093117">Original paper (PNAS)</a>
+      <a class="btn secondary" href="https://github.com/linjc2/Connectome/blob/main/supplementary/README.md">Supplementary notes</a>
+    </div>
+    <div class="stats">
+      <div class="stat good"><div class="num">19 / 19</div><div class="lbl">Rules reproduced</div>
+        <div class="desc">Every rule, weight and z-score in the paper's Fig. 5 and all six SI tables match.</div></div>
+      <div class="stat warn"><div class="num">5–8 of 19</div><div class="lbl">Hold in new worms</div>
+        <div class="desc">Significant in each of the two Witvliet et al. 2021 adults, almost all same-gene rules.</div></div>
+      <div class="stat bad"><div class="num">37 → 5</div><div class="lbl">Same-gene rules</div>
+        <div class="desc">Significant results across four connectomes once pairs of same-class neurons are left out.</div></div>
+      <div class="stat"><div class="num">inx-8/inx-13</div><div class="lbl">Most robust pair</div>
+        <div class="desc">The different-gene rule that survives best: 3 of 4 connectomes without same-class pairs.</div></div>
+    </div>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Sections">
+  <div class="container">
+    <span class="group">I</span><a href="#question">Question</a><a href="#data">Data</a>
+    <span class="group">II</span><a href="#model">Model</a><a href="#fitting">Fitting</a><a href="#significance">Significance</a>
+    <span class="group">III</span><a href="#reproduction">Reproduction</a>
+    <span class="group">IV</span><a href="#replication">New Worms</a><a href="#sameclass">Same-Class Test</a><a href="#checks">Two Checks</a>
+    <span class="group">V</span><a href="#limits">Limits</a><a href="#next">Next Steps</a><a href="#reproduce">Reproduce</a><a href="#glossary">Glossary</a>
+  </div>
+</nav>
+
+<main class="container">
+
+<!-- ============================== PART I ============================== -->
+<div class="part" id="part1">
+  <div class="part-head"><span class="no">PART I</span><h2>Background</h2><span class="lead">What is being asked, and with what data</span></div>
+</div>
+
+<section class="sec" id="question">
+  <div class="kicker">§1 · The Question</div>
+  <h3 class="title">Can We Read the Wiring Rules Off the Wiring Diagram?</h3>
+  <p class="lede">The roundworm <em>C. elegans</em> has 302 neurons, and its full wiring diagram, the <strong>connectome</strong>,
+  has been traced from electron-microscope images. The wiring is nearly the same in every worm, so it is thought to be
+  written in the genes. But which genes decide which neurons connect?</p>
+  <p>This project looks at one kind of connection, the <strong>gap junction</strong>: a direct electrical link between two
+  touching neurons. Gap junctions are built from <strong>innexin</strong> proteins. Each neuron puts rings of innexins
+  (hemichannels) in its membrane, and where two neurons touch, the rings can dock into a channel. Whether two rings dock
+  depends on which innexins they are made of. So the innexin genes a neuron expresses could act as a code for whom it can
+  couple with.</p>
+
+  <figure>
+    <svg class="diagram" viewBox="0 0 960 270" role="img" aria-label="Two touching neurons whose innexin hemichannels dock into a gap junction">
+      <rect x="40" y="40" width="330" height="170" rx="18" class="box" stroke-width="1.5"/>
+      <rect x="590" y="40" width="330" height="170" rx="18" class="box" stroke-width="1.5"/>
+      <text x="205" y="30" text-anchor="middle" font-weight="700" font-size="15">Neuron i</text>
+      <text x="755" y="30" text-anchor="middle" font-weight="700" font-size="15">Neuron j</text>
+      <text x="205" y="105" text-anchor="middle" font-size="14" class="muted">expresses</text>
+      <text x="205" y="128" text-anchor="middle" font-size="16" font-weight="700" fill="var(--old)">inx-a</text>
+      <text x="755" y="105" text-anchor="middle" font-size="14" class="muted">expresses</text>
+      <text x="755" y="128" text-anchor="middle" font-size="16" font-weight="700" fill="var(--new)">inx-b</text>
+      <!-- hemichannels -->
+      <g>
+        <rect x="370" y="88" width="80" height="22" rx="4" fill="var(--old)" opacity="0.85"/>
+        <rect x="370" y="140" width="80" height="22" rx="4" fill="var(--old)" opacity="0.85"/>
+        <rect x="510" y="88" width="80" height="22" rx="4" fill="var(--new)" opacity="0.85"/>
+        <rect x="510" y="140" width="80" height="22" rx="4" fill="var(--new)" opacity="0.85"/>
+        <line x1="450" y1="99" x2="510" y2="99" class="stroke" stroke-width="2" stroke-dasharray="4 4"/>
+        <line x1="450" y1="151" x2="510" y2="151" class="stroke" stroke-width="2" stroke-dasharray="4 4"/>
+      </g>
+      <text x="410" y="80" text-anchor="middle" font-size="12" class="muted">hemichannel</text>
+      <text x="550" y="80" text-anchor="middle" font-size="12" class="muted">hemichannel</text>
+      <text x="480" y="236" text-anchor="middle" font-size="14" font-weight="700">docked pair = gap junction channel</text>
+      <text x="480" y="258" text-anchor="middle" font-size="13" class="muted">Do inx-a and inx-b rings dock? That compatibility is one "rule", O[a, b].</text>
+    </svg>
+    <figcaption><strong>From gene to connection.</strong> Each hemichannel is a ring of 8 innexin proteins. A gap junction channel
+    forms when hemichannels from two touching neurons dock end to end. Hundreds of channels cluster into the gap junction
+    seen in the microscope.</figcaption>
+  </figure>
+
+  <h4>The idea of the paper: a rule leaves a footprint</h4>
+  <p>Suppose neurons expressing innexin <em>a</em> tend to connect to touching neurons expressing innexin <em>b</em>. Then
+  that single rule produces a whole block of connections between the two groups (in graph terms, a <strong>biclique</strong>).
+  Working backwards, from the observed connections and the observed expression to the rules that best explain them, is
+  what the model does.</p>
+  <figure>
+    <svg class="diagram" viewBox="0 0 960 300" role="img" aria-label="A rule between inx-a and inx-b neurons creates a block of connections, but only between neurons that touch">
+      <text x="180" y="28" text-anchor="middle" font-weight="700" font-size="14" fill="var(--old)">neurons expressing inx-a</text>
+      <text x="780" y="28" text-anchor="middle" font-weight="700" font-size="14" fill="var(--new)">neurons expressing inx-b</text>
+      <g id="biclique"></g>
+      <g font-size="13">
+        <line x1="330" y1="270" x2="370" y2="270" class="stroke" stroke-width="2.5"/><text x="378" y="274">touching, gap junction</text>
+        <line x1="545" y1="270" x2="585" y2="270" class="stroke" stroke-width="1.2" stroke-dasharray="3 4" opacity="0.6"/><text x="593" y="274" class="muted">touching, no gap junction</text>
+      </g>
+      <text x="480" y="296" text-anchor="middle" font-size="12" class="muted">Pairs that never touch (not drawn) cannot connect, so they say nothing about the rule.</text>
+    </svg>
+    <figcaption><strong>A rule as a footprint.</strong> One rule allows every inx-a neuron to connect with every inx-b neuron it
+    touches. Not every allowed link forms, so the rule has a weight: roughly the share of allowed, touching pairs that
+    connect. Here 6 of 8 touching pairs connect.</figcaption>
+  </figure>
+
+  <div class="grid g4">
+    <div class="card"><h5>Connectome</h5><p>Which neurons connect. Here: which pairs share a gap junction.</p></div>
+    <div class="card"><h5>Innexin</h5><p>Gap-junction proteins of invertebrates. <em>C. elegans</em> has 25 genes; 18 have expression data.</p></div>
+    <div class="card"><h5>Rule</h5><p>A weight for one pair of innexins: how much expressing them raises the chance two touching neurons connect.</p></div>
+    <div class="card"><h5>Contact</h5><p>Neurons must touch to form a gap junction. Only touching pairs are used.</p></div>
+  </div>
+
+  <div class="callout"><strong>The paper's claim.</strong> From the data, the model finds <strong>19 significant innexin
+  rules</strong>, and <strong>5</strong> of them had already been seen in experiments (inx-19/inx-19, unc-9/unc-9,
+  inx-10/inx-11, inx-3/inx-3, inx-6/inx-6). The other 14 are predictions to test in the lab.</div>
+  <p><strong>Our goals:</strong> (1) rebuild the model and its inputs from raw public data and reproduce the paper exactly;
+  (2) test whether the rules hold in worms the paper never saw; (3) look for anything in the data, other than genetic
+  rules, that could produce the same signal.</p>
+</section>
+
+<section class="sec" id="data">
+  <div class="kicker">§2 · The Data</div>
+  <h3 class="title">Three Matrices, 185 Neurons</h3>
+  <p class="lede">The authors collected no new data. They combined three published datasets, restricted to the
+  <strong>185 neurons of the nerve ring</strong> (the worm's brain) that all three cover.</p>
+  <div class="grid g3">
+    <div class="card blue"><h5>B · Gap junctions</h5><div class="big">185 × 185</div>
+      <p>1 if two neurons share a gap junction. <strong>601</strong> links in the Cook connectome.</p></div>
+    <div class="card blue"><h5>C · Contacts</h5><div class="big">185 × 185</div>
+      <p>1 if two neurons touch. <strong>5,592</strong> touching pairs, about a third of all pairs.</p></div>
+    <div class="card blue"><h5>X · Expression</h5><div class="big">185 × 18</div>
+      <p>1 if a neuron expresses an innexin. <strong>43</strong> neurons have none recorded, likely missing data.</p></div>
+  </div>
+  <figure class="img">
+    <img src="assets/model_matrices.png" alt="The three input matrices C, B and X shown as black-and-white grids" loading="lazy">
+    <figcaption><strong>The model's inputs (Cook data).</strong> Black = 1. Every gap junction in B lies inside the contact
+    matrix C. X is sparse: most neurons express only a few of the 18 innexins.</figcaption>
+  </figure>
+
+  <h4>Four gap-junction maps</h4>
+  <p>The paper uses two connectomes; we add two more from new animals. The key distinction is <em>which worms</em> were
+  imaged: Cook and Varshney are two tracings of the <strong>same</strong> 1980s electron-microscope images.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Connectome</th><th>Animals</th><th class="num">Links</th><th>Role here</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Cook et al. 2019</strong></td><td>White et al. 1986 series</td><td class="num">601</td><td>Main dataset of the paper</td></tr>
+      <tr><td><strong>Varshney et al. 2011</strong></td><td>Same images, traced again</td><td class="num">301</td><td>The paper's robustness check</td></tr>
+      <tr><td><strong>Witvliet et al. 2021, adult 1</strong></td><td>New worm, new lab, newer methods</td><td class="num">250</td><td>Our independent replication</td></tr>
+      <tr><td><strong>Witvliet et al. 2021, adult 2</strong></td><td>Another new worm</td><td class="num">283</td><td>Our independent replication</td></tr>
+    </tbody>
+  </table></div>
+  <details><summary>Where each matrix comes from, and how we rebuilt it</summary><div class="inner">
+    <ul class="list">
+      <li><strong>B (Cook)</strong>: the WormWiring hermaphrodite edge list, binarized and symmetrized. Our rebuild matches the authors' file with <strong>0 differences</strong>.</li>
+      <li><strong>B (Varshney)</strong>: rebuilt from <code>ConnOrdered_040903.mat</code>, identical to the authors' file.</li>
+      <li><strong>B (Witvliet)</strong>: electrical synapses of the two adult datasets. 180 of the 185 neurons are present; five ventral-cord neurons were not reconstructed.</li>
+      <li><strong>C</strong>: the nerve-ring contactome of Brittin et al. (2021): neuron outlines traced in EM images, membranes that meet count as touching.</li>
+      <li><strong>X</strong>: fluorescent reporters for each innexin gene (Altun et al. 2009), curated to 0/1. Recorded <em>per neuron class</em>, a point that matters in Part IV.</li>
+    </ul>
+  </div></details>
+</section>
+
+<!-- ============================== PART II ============================== -->
+<div class="part" id="part2">
+  <div class="part-head"><span class="no">PART II</span><h2>Method</h2><span class="lead">The Spatial Connectome Model, step by step</span></div>
+</div>
+
+<section class="sec" id="model">
+  <div class="kicker">§3 · The Model</div>
+  <h3 class="title">Connections Predicted From Genes: B ≈ X O Xᵀ</h3>
+  <p class="lede">The model says the chance that neurons <span class="v">i</span> and <span class="v">j</span> connect is the
+  sum of the rule weights for every pair of genes they express.</p>
+  <div class="eq">B<sub>ij</sub> ≈ Σ<sub>a</sub> Σ<sub>b</sub> X<sub>ia</sub> O<sub>ab</sub> X<sub>jb</sub>
+    &nbsp;&nbsp;⇔&nbsp;&nbsp; <strong>B ≈ X O Xᵀ</strong>
+    <span class="note">O is the 18 × 18 rule matrix: one unknown weight for each pair of innexins (324 in all).</span></div>
+  <div class="callout"><strong>Worked example.</strong> Neuron <span class="v">i</span> expresses {inx-12, unc-9}; neuron
+  <span class="v">j</span> expresses {inx-12}. Two rules apply: O[inx-12, inx-12] + O[unc-9, inx-12] = 0.38 + (−0.03) =
+  <strong>0.35</strong>, a fairly likely gap junction if the two touch.</div>
+
+  <h4>From a matrix equation to a regression</h4>
+  <p>O sits between two copies of X, so the equation is not in the usual regression form <span class="v">y</span> = X β.
+  Flattening B into a vector of neuron pairs and O into a vector of gene pairs fixes that, using the
+  <strong>Kronecker product</strong> K = X ⊗ X: its row for neuron pair (<span class="v">i, j</span>) has a 1 in the column
+  of every gene pair (<span class="v">a, b</span>) with neuron <span class="v">i</span> expressing <span class="v">a</span>
+  and neuron <span class="v">j</span> expressing <span class="v">b</span>, i.e. every rule that applies to that pair.</p>
+  <div class="eq">b = K o &nbsp;&nbsp;→&nbsp;&nbsp; <strong>b′ = K′ o</strong>
+    <span class="note">Keeping only the rows of touching pairs (C = 1) is the "spatial" part of the model.</span></div>
+  <figure class="img">
+    <img src="assets/kronecker_example.png" alt="Kronecker product example for two neurons and two genes" loading="lazy">
+    <figcaption><strong>The Kronecker product for 2 neurons and 2 genes.</strong> Neuron 1 expresses g1; neuron 2 expresses g1
+    and g2. The row for pair (1, 2) is [1, 1, 0, 0], so the model predicts b<sub>12</sub> = O[g1, g1] + O[g1, g2].</figcaption>
+  </figure>
+
+  <h4>The whole pipeline</h4>
+  <div class="pipeline">
+    <div class="step"><div class="n">1</div><div class="t">Build B, C, X</div><div class="d">From raw connectome, contact and expression data</div></div>
+    <div class="step"><div class="n">2</div><div class="t">Kronecker</div><div class="d">K = X ⊗ X: 34,225 neuron pairs × 324 gene pairs</div></div>
+    <div class="step"><div class="n">3</div><div class="t">Keep touching</div><div class="d">K′: the 11,149 rows with C = 1</div></div>
+    <div class="step"><div class="n">4</div><div class="t">Ridge fit</div><div class="d">Solve for O; α by cross-validation</div></div>
+    <div class="step"><div class="n">5</div><div class="t">z-scores</div><div class="d">Compare each weight with randomized wiring</div></div>
+    <div class="step"><div class="n">6</div><div class="t">Rules</div><div class="d">Positive rules with z ≥ 2</div></div>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Step</th><th>Object</th><th class="num">Size</th></tr></thead>
+    <tbody>
+      <tr><td>Model</td><td>B = X O Xᵀ</td><td class="num">185 × 185</td></tr>
+      <tr><td>Flatten</td><td>b = vec(B), o = vec(O)</td><td class="num">34,225 and 324</td></tr>
+      <tr><td>Kronecker</td><td>K = X ⊗ X, b = K o</td><td class="num">34,225 × 324</td></tr>
+      <tr><td>Contact filter</td><td>b′ = K′ o (rows with C = 1)</td><td class="num">11,149 × 324</td></tr>
+      <tr><td>Ridge solve</td><td>o = (K′ᵀK′ + αI)⁻¹ K′ᵀ b′</td><td class="num">324 → 18 × 18</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="sec" id="fitting">
+  <div class="kicker">§4 · Fitting the Rules</div>
+  <h3 class="title">Ridge Regression, and How Much to Trust Each Weight</h3>
+  <h4>Why plain least squares fails</h4>
+  <p>Least squares needs the 324 × 324 matrix K′ᵀK′ to be invertible, but its rank is only <strong>282</strong>: 42
+  directions in the weights are not pinned down by the data. Two genes, inx-5 and inx-11, are expressed only in one
+  neuron (DVC), so the data cannot tell them apart; several genes are expressed in four neurons or fewer.</p>
+  <h4>The fix: a penalty on large weights</h4>
+  <div class="eq">minimize ‖b′ − K′o‖² + α ‖o‖² &nbsp;&nbsp;⇒&nbsp;&nbsp; <strong>o = (K′ᵀK′ + αI)⁻¹ K′ᵀ b′</strong>
+    <span class="note">Adding α to the diagonal makes the matrix invertible. Rules with little data behind them are pulled toward 0.</span></div>
+  <figure class="img">
+    <img src="assets/ridge_path.png" alt="Rule weights as a function of the ridge penalty alpha" loading="lazy">
+    <figcaption><strong>The ridge path.</strong> Each line is one rule's weight as α grows. Rules backed by many touching pairs
+    (unc-9/unc-9, 2,607 pairs) barely move at the chosen α; rules backed by few (inx-10/inx-2, 7 pairs) shrink from 1.10 to
+    0.66. The penalty trusts a weight only as far as the data supports it.</figcaption>
+  </figure>
+
+  <h4>Choosing α: generalized cross-validation</h4>
+  <p>Too small an α and the weights chase noise; too large and real rules are shrunk away. The best α predicts gap
+  junctions the model has <em>not</em> seen. The direct way is <strong>leave-one-out</strong>: hide one touching pair, fit on
+  the other 11,148, predict the hidden one, repeat for all pairs. That is 11,149 fits per α.</p>
+  <p>Ridge regression allows a shortcut. Its predictions are a fixed linear function of the data, <strong>b̂′ = H b′</strong>,
+  with the "hat matrix" H = K′(K′ᵀK′ + αI)⁻¹K′ᵀ. Each diagonal entry H<sub>ii</sub> says how much pair <span class="v">i</span>'s
+  own data shaped its own prediction, and the leave-one-out error follows from a single fit:
+  (b′<sub>i</sub> − b̂′<sub>i</sub>) / (1 − H<sub>ii</sub>). <strong>Generalized</strong> cross-validation replaces each
+  H<sub>ii</sub> by their average, which gives one score per α:</p>
+  <div class="eq">GCV(α) ∝ <strong>r² / τ²</strong>, &nbsp; r² = ‖b′ − b̂′‖², &nbsp; τ = n − trace(H)
+    <span class="note">r² is how badly the model fits; trace(H) is the effective number of rules it uses. The minimum balances the two.</span></div>
+
+  <figure>
+    <div class="fig-title">The cross-validation score across α, for each connectome</div>
+    <div class="chart" id="gcvChart"></div>
+    <div class="legend" id="gcvLegend"></div>
+    <figcaption>How far the score r²/τ² sits above each connectome's own minimum (0% = best); note each panel has its own
+    scale. The dot marks the chosen α. All four curves are very flat: Cook's varies by less than 0.1% over a million-fold
+    range of α, and for the Witvliet adults α = 0.215 scores within 1% of their best. That is why results are reported
+    both at each connectome's own α and at a common α = 0.215. Hover for values.</figcaption>
+  </figure>
+  <div class="table-wrap"><table>
+    <thead><tr><th>α</th><th>Used for</th><th class="num">Effective number of rules, trace(H)</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">0.001</td><td>—</td><td class="num">282 (all that the data can determine)</td></tr>
+      <tr><td class="mono">0.12</td><td>Varshney</td><td class="num">274</td></tr>
+      <tr><td class="mono">0.215</td><td>Cook (the paper's choice)</td><td class="num">270</td></tr>
+      <tr><td class="mono">6.31</td><td>Witvliet adult 2</td><td class="num">193</td></tr>
+      <tr><td class="mono">15.85</td><td>Witvliet adult 1</td><td class="num">156</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="sec" id="significance">
+  <div class="kicker">§5 · Significance</div>
+  <h3 class="title">Is a Weight Larger Than Random Wiring Would Give?</h3>
+  <p>A large weight could be a coincidence, for example if a gene happens to be common among neurons that touch many
+  others. The model compares each weight with its value in <strong>randomized connectomes</strong> that keep two things
+  fixed: each neuron's number of gap junctions, and the rule that only touching neurons connect.</p>
+  <div class="grid g3">
+    <div class="card"><h5>1 · Chance probabilities</h5><p>A maximum-entropy model gives each touching pair a link
+      probability p<sub>ij</sub> = 1 / (1 + α<sub>i</sub>α<sub>j</sub>), with one parameter per neuron fitted so every
+      neuron keeps its number of gap junctions on average.</p></div>
+    <div class="card"><h5>2 · Exact mean and spread</h5><p>The weights are a fixed matrix A times the data, O = A b′. If
+      each link is a coin flip with probability p<sub>ij</sub>, the mean and variance of every weight follow exactly; no
+      sampling is needed.</p></div>
+    <div class="card"><h5>3 · z-score</h5><p>z = (O − mean) / sd: how many standard deviations a weight sits above chance.
+      A rule is called significant at <strong>z ≥ 2</strong> (one-sided, p ≈ 0.023).</p></div>
+  </div>
+  <p><strong>Weight and z-score answer different questions</strong>, and they can disagree:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Rule</th><th class="num">Weight O</th><th class="num">z</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>inx-10/inx-10</td><td class="num">0.42 (large)</td><td class="num">1.8</td><td>Only 4 neurons express inx-10, so the estimate is noisy</td></tr>
+      <tr><td>unc-9/unc-9</td><td class="num">0.06 (tiny)</td><td class="num sig">3.1</td><td>85 neurons express unc-9, so even a small effect is consistent</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout warn"><strong>A caveat built into the method.</strong> 171 gene pairs are tested with no correction for
+  multiple testing, so about 4 of the 19 rules could pass z ≥ 2 by chance alone. The paper uses z to rank rules for
+  experiments; agreement between independent connectomes is the stronger test, which is what Part IV adds.</div>
+</section>
+
+<!-- ============================== PART III ============================== -->
+<div class="part" id="part3">
+  <div class="part-head"><span class="no">PART III</span><h2>Reproduction</h2><span class="lead">Does our rebuild give the paper's numbers?</span></div>
+</div>
+
+<section class="sec" id="reproduction">
+  <div class="kicker">§6 · Reproducing the Paper</div>
+  <h3 class="title">Every Rule, Weight and Table Matches</h3>
+  <p class="lede">We ported the authors' Python 2 code to Python 3, kept their randomization program unchanged, and rebuilt
+  both gap-junction inputs from public raw data.</p>
+  <div class="grid g4">
+    <div class="card good"><h5>Rules</h5><div class="big">19 / 19</div><p>The same 19 rules with z ≥ 2 from the Cook connectome.</p></div>
+    <div class="card good"><h5>Robustness</h5><div class="big">12 / 12</div><p>The 12 rules shared with Varshney (one at z = 1.96, printed 2.0 in the SI).</p></div>
+    <div class="card good"><h5>SI tables</h5><div class="big">6 / 6</div><p>Figs. S3, S4, S6 match to printed precision; weights agree to about 10⁻¹².</p></div>
+    <div class="card good"><h5>Ridge penalty</h5><div class="big">α = 0.215</div><p>Cross-validation minimum for Cook, as reported; 0.12 for Varshney.</p></div>
+  </div>
+
+  <figure>
+    <div class="fig-title">Rule explorer: z-scores of all 171 innexin pairs</div>
+    <div class="controls">
+      <span><span class="lbl">Connectome</span><span class="seg" id="hmData">
+        <button data-v="cook" class="on">Cook</button><button data-v="varshney">Varshney</button><button data-v="w1">Witvliet 1</button><button data-v="w2">Witvliet 2</button></span></span>
+      <span><span class="lbl">Show</span><span class="seg" id="hmMetric">
+        <button data-v="z" class="on">z-score</button><button data-v="o">Weight O</button></span></span>
+      <span><span class="lbl">Neuron pairs</span><span class="seg" id="hmPairs">
+        <button data-v="all" class="on">All</button><button data-v="noclass">Without same-class</button></span></span>
+    </div>
+    <div class="chart" id="heatmap"></div>
+    <div class="legend" id="hmLegend"></div>
+    <figcaption>Each cell is one pair of innexins (the table is symmetric, so only one half is drawn). Red: neurons with these
+    genes connect more than chance; blue: less. <strong>Outlined</strong> cells are significant rules (z ≥ 2). Each
+    connectome is shown at its own cross-validated α. Gray cells are undefined (inx-5 and inx-11 occur only in one neuron).
+    Hover a cell for its weight, z-score and the number of gap junctions behind it.</figcaption>
+  </figure>
+
+  <h4>The paper's Fig. 5, recreated</h4>
+  <figure class="img">
+    <div class="tabs" id="fig5Tabs"><button class="on" data-t="f5cook">Cook (paper's figure)</button><button data-t="f5w">Witvliet adults (new)</button></div>
+    <div class="tab-panel on" id="f5cook">
+      <img src="assets/fig5_rule_network.png" alt="Network of the 19 significant innexin rules from the Cook connectome" loading="lazy">
+      <figcaption><strong>The 19 rules from our Cook run.</strong> Boxes are innexins. A line joins two different genes; a
+      loop marks a same-gene rule. The number and thickness give the weight. <strong>Dark blue</strong>: also significant in
+      Varshney (12); <strong>light blue</strong>: Cook only (7). <strong>*</strong>: the five rules found in earlier
+      experiments. All 19 rules, weights and colors match the paper.</figcaption>
+    </div>
+    <div class="tab-panel" id="f5w">
+      <img src="assets/fig5_rule_network_witvliet.png" alt="Network of significant innexin rules in the two Witvliet adults" loading="lazy">
+      <figcaption><strong>The same figure for the two Witvliet adults</strong> (α = 0.215). 24 rules significant in at least one
+      adult with at least one gap junction behind them; <strong>dark blue</strong>: in both adults (11); <strong>bold
+      numbers</strong>: also in Cook's figure (9). The inx-10 hub of Cook's figure is gone, inx-8 becomes a hub, and loops
+      (same-gene rules) dominate: 8 of the 11 dark-blue rules.</figcaption>
+    </div>
+  </figure>
+  <div class="grid g2">
+    <div class="card"><h5>Two clusters in Cook</h5><p>A chain inx-9 – inx-17 – inx-13 – inx-8 – inx-12, mostly confirmed by
+      Varshney, and an inx-10 hub that rests on genes expressed in 1–4 neurons, mostly Cook only.</p></div>
+    <div class="card"><h5>Strength is not certainty</h5><p>Thick links on rare genes (inx-10 hub) have few gap junctions behind
+      them; thin loops on common genes (unc-9, 0.06) are among the most reliable.</p></div>
+  </div>
+</section>
+
+<!-- ============================== PART IV ============================== -->
+<div class="part" id="part4">
+  <div class="part-head"><span class="no">PART IV</span><h2>Testing the Rules</h2><span class="lead">New worms, a hidden confound, two checks</span></div>
+</div>
+
+<section class="sec" id="replication">
+  <div class="kicker">§7 · Replication in New Worms</div>
+  <h3 class="title">Do the Rules Hold in Animals the Paper Never Saw?</h3>
+  <p class="lede">A genetic rule should appear in every worm. But Cook and Varshney trace the <strong>same images</strong> of the
+  same 1980s animals, so their agreement mostly shows that two groups annotate the same worms consistently.</p>
+  <p>Witvliet et al. (2021, <em>Nature</em>) imaged the nerve ring of eight new worms, from newborn larvae to adults. We use
+  the two adults, kept separate so they also show how much wiring varies from worm to worm. Only B changes; C and X stay
+  the authors'.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Comparison</th><th>What differs</th><th>What it tests</th><th class="num">z-score correlation</th></tr></thead>
+    <tbody>
+      <tr><td>Cook vs Varshney</td><td>Annotation of the same images</td><td>Consistency of tracing</td><td class="num">0.83</td></tr>
+      <tr><td>Witvliet adult 1 vs 2</td><td>The animal</td><td>Worm-to-worm variation</td><td class="num">0.73–0.75</td></tr>
+      <tr><td>Cook/Varshney vs Witvliet</td><td>Animals, lab, methods</td><td>All of the above</td><td class="num">0.50–0.65</td></tr>
+    </tbody>
+  </table></div>
+
+  <figure>
+    <div class="fig-title">Rule tracker: the paper's 19 rules in all four connectomes</div>
+    <div class="controls">
+      <span><span class="lbl">α</span><span class="seg" id="trAlpha">
+        <button data-v="cv" class="on">Each connectome's own</button><button data-v="fixed">0.215 for all</button></span></span>
+      <span><span class="lbl">Neuron pairs</span><span class="seg" id="trPairs">
+        <button data-v="all" class="on">All</button><button data-v="nolr">Without left/right partners</button><button data-v="noclass">Without same-class</button></span></span>
+    </div>
+    <div class="chart" id="tracker"></div>
+    <div class="legend" id="trLegend"></div>
+    <figcaption>Each row is one of the paper's 19 rules; same-gene rules first. Points right of the dashed line at z = 2 are
+    significant. <strong>Blue</strong>: the old animals (filled Cook, hollow Varshney). <strong>Orange</strong>: the new
+    animals (filled Witvliet adult 1, hollow adult 2). The right column counts how many of the four are significant. Try the
+    "Without same-class" setting, explained in §8.</figcaption>
+  </figure>
+
+  <div class="table-wrap"><table>
+    <thead><tr><th></th><th>α = 0.215 for all</th><th>Each at its own α</th></tr></thead>
+    <tbody>
+      <tr><td>Of Cook's 19 rules, significant in Witvliet adult 1 / 2</td><td class="num">8 / 5</td><td class="num">8 / 5</td></tr>
+      <tr><td>Of the 12 Cook-and-Varshney rules, in Witvliet adult 1 / 2</td><td class="num">6 / 4</td><td class="num">6 / 4</td></tr>
+      <tr><td>Significant in all four connectomes</td><td>inx-12/inx-12, inx-19/inx-19, unc-9/unc-9, inx-7/inx-7</td><td>inx-12/inx-12, inx-19/inx-19, unc-9/unc-9, inx-9/inx-17</td></tr>
+      <tr><td>"Avoid" rules (z ≤ −2) in 3 or 4</td><td>inx-9/inx-12, inx-9/inx-13, inx-10/inx-13, inx-3/inx-13</td><td>inx-9/inx-12, inx-9/inx-13, inx-2/inx-13</td></tr>
+    </tbody>
+  </table></div>
+  <div class="grid g3">
+    <div class="card good"><h5>What carries over</h5><p>The strongest same-gene rules: inx-12, inx-19 and unc-9 are
+      significant in all four connectomes at both choices of α.</p></div>
+    <div class="card bad"><h5>What does not</h5><p>Most different-gene rules, including the whole inx-10 hub. The only one in all
+      four is inx-9/inx-17, and only at the cross-validated α.</p></div>
+    <div class="card warn"><h5>Rare genes are fragile</h5><p>Rules split by data family often rest on a handful of gap junctions:
+      inx-10/inx-2 has 4 and 3 in Cook and Varshney, none in either Witvliet adult.</p></div>
+  </div>
+</section>
+
+<section class="sec" id="sameclass">
+  <div class="kicker">§8 · The Same-Class Test</div>
+  <h3 class="title">Is It the Genes, or Neurons of a Kind Connecting?</h3>
+  <p class="lede">Expression in X was measured per <strong>neuron class</strong>, not per neuron. Every member of a class,
+  such as the left and right neurons AVAL and AVAR, gets an identical row. And members of a class often connect to each
+  other, for reasons that need not involve innexin matching: they do the same job.</p>
+  <figure>
+    <svg class="diagram" viewBox="0 0 960 300" role="img" aria-label="One gap junction between AVAL and AVAR is counted as evidence for nine innexin rules">
+      <rect x="40" y="70" width="190" height="120" rx="14" class="box" stroke-width="1.5"/>
+      <rect x="330" y="70" width="190" height="120" rx="14" class="box" stroke-width="1.5"/>
+      <text x="135" y="100" text-anchor="middle" font-weight="700" font-size="16">AVAL</text>
+      <text x="425" y="100" text-anchor="middle" font-weight="700" font-size="16">AVAR</text>
+      <text x="135" y="128" text-anchor="middle" font-size="13" class="muted">inx-7 · unc-7 · unc-9</text>
+      <text x="425" y="128" text-anchor="middle" font-size="13" class="muted">inx-7 · unc-7 · unc-9</text>
+      <text x="135" y="160" text-anchor="middle" font-size="11.5" class="muted">left command neuron</text>
+      <text x="425" y="160" text-anchor="middle" font-size="11.5" class="muted">right command neuron</text>
+      <line x1="230" y1="130" x2="330" y2="130" stroke="var(--pos)" stroke-width="4"/>
+      <text x="280" y="120" text-anchor="middle" font-size="12" font-weight="700" fill="var(--pos)">gap junction</text>
+      <text x="280" y="40" text-anchor="middle" font-size="13" font-weight="700">same class, identical rows in X</text>
+      <path d="M 525 130 C 560 130, 560 70, 600 70" fill="none" class="stroke" stroke-width="1.5"/>
+      <path d="M 525 130 C 560 130, 560 220, 600 220" fill="none" class="stroke" stroke-width="1.5"/>
+      <rect x="600" y="26" width="330" height="88" rx="6" fill="var(--accent-soft)" stroke="var(--accent)"/>
+      <text x="765" y="50" text-anchor="middle" font-size="13" font-weight="700">(a) Genetic rules</text>
+      <text x="765" y="72" text-anchor="middle" font-size="12.5">9 rules credited, including the same-gene</text>
+      <text x="765" y="92" text-anchor="middle" font-size="12.5">inx-7/inx-7, unc-7/unc-7 and unc-9/unc-9</text>
+      <rect x="600" y="190" width="330" height="64" rx="6" fill="var(--warn-soft)" stroke="var(--warn)"/>
+      <text x="765" y="214" text-anchor="middle" font-size="13" font-weight="700">(b) Neurons of one class connect</text>
+      <text x="765" y="236" text-anchor="middle" font-size="12.5">for any reason, innexins or not</text>
+      <text x="765" y="150" text-anchor="middle" font-size="13" class="muted">With class-level X, both predict</text>
+      <text x="765" y="168" text-anchor="middle" font-size="13" class="muted">exactly the same gap junctions</text>
+    </svg>
+    <figcaption><strong>The confound.</strong> One AVAL–AVAR gap junction is counted as evidence for every rule the pair's genes
+    allow, including three same-gene rules. Repeated over the 160 same-class pairs among the 185 neurons, this alone could
+    make same-gene rules look strong.</figcaption>
+  </figure>
+  <h4>The test: refit without same-class pairs</h4>
+  <p>We removed these pairs from the contact matrix (so from both the fit and the randomization) and refit all four
+  connectomes, first without the 83 left/right partner pairs, then without all 160 same-class pairs (which also covers
+  classes like the six IL1 neurons).</p>
+  <figure>
+    <div class="fig-title">Significant rules summed over the four connectomes</div>
+    <div class="chart" id="classBars"></div>
+    <div class="legend" id="classLegend"></div>
+    <figcaption>Each connectome at its own α. Same-gene rules collapse once same-class pairs are left out; different-gene rules
+    stay about level. The same holds at α = 0.215 for all (40 → 13 → 5). Hover for the counts.</figcaption>
+  </figure>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Rule</th><th>All pairs</th><th>Without left/right partners</th><th>Without same-class pairs</th></tr></thead>
+    <tbody>
+      <tr class="group"><td colspan="4">z in Cook, Varshney, Witvliet 1, Witvliet 2 (significant of 4)</td></tr>
+      <tr><td>inx-12/inx-12</td><td class="mono">5.6, 7.0, 9.1, 7.9 (4/4)</td><td class="mono">3.8, 4.1, 9.5, 7.5 (4/4)</td><td class="mono">1.6, 0.6, 3.4, 0.6 (1/4)</td></tr>
+      <tr><td>unc-9/unc-9</td><td class="mono">3.1, 4.6, 5.4, 4.4 (4/4)</td><td class="mono">1.5, 2.3, 3.6, 2.1 (3/4)</td><td class="mono">−0.1, 0.3, 1.5, 0.0 (0/4)</td></tr>
+      <tr><td>inx-19/inx-19</td><td class="mono">3.4, 4.5, 7.5, 7.1 (4/4)</td><td class="mono">1.3, 1.1, 5.2, 5.3 (2/4)</td><td class="mono">1.4, 1.2, 5.2, 5.4 (2/4)</td></tr>
+      <tr><td>inx-9/inx-17</td><td class="mono">2.5, 2.6, 2.1, 2.0 (4/4)</td><td class="mono">2.2, 2.4, 2.8, 2.0 (4/4)</td><td class="mono">1.6, 1.7, 2.3, 1.8 (1/4)</td></tr>
+      <tr><td><strong>inx-8/inx-13</strong></td><td class="mono">2.8, 1.7, −1.1, 2.4 (2/4)</td><td class="mono">3.6, 3.1, −0.7, 2.7 (3/4)</td><td class="mono">3.7, 3.2, −0.7, 2.7 (3/4)</td></tr>
+    </tbody>
+  </table></div>
+  <div class="grid g2">
+    <div class="card bad"><h5>Same-gene rules rest on same-class pairs</h5><p>These pairs hold only 9% of Cook's gap
+      junctions (16–19% of Witvliet's), yet without them no rule is significant in all four connectomes.</p></div>
+    <div class="card good"><h5>inx-8/inx-13 gets stronger</h5><p>Removing same-class pairs raises it from 2 to 3 of 4
+      connectomes. Same-class pairs were hiding this rule, not creating it.</p></div>
+  </div>
+  <div class="callout"><strong>What this does and does not show.</strong> Same-class gap junctions may well be made by
+  same-innexin channels, so leaving them out also removes real evidence; the test is conservative. What it shows is that
+  with expression known only per class, <em>"neurons of a class connect"</em> and <em>"neurons with the same innexin
+  connect"</em> predict the same gap junctions. Separating them needs expression that differs within a class, a model term
+  for class membership, or experiments.</div>
+</section>
+
+<section class="sec" id="checks">
+  <div class="kicker">§9 · Two Checks on the Witvliet Results</div>
+  <h3 class="title">Is the Weak Replication an Artifact of the Data?</h3>
+  <div class="tabs" id="checkTabs"><button class="on" data-t="chkC">A · A contact map for the new worms</button><button data-t="chkK">B · Why 2 known rules are missing</button></div>
+
+  <div class="tab-panel on" id="chkC">
+    <p>The contact matrix C was measured in the 1980s animals, and contacts differ between individuals: 17 and 21 of the
+    Witvliet gap junctions join neurons that "don't touch" in C and were dropped. Witvliet's own contact data is not
+    published in usable form, so we built an adjusted C for each adult.</p>
+    <div class="grid g4">
+      <div class="card"><h5>1 · Start</h5><p>The authors' C: 5,592 touching pairs.</p></div>
+      <div class="card"><h5>2 · Add</h5><p>Every pair joined by any synapse in that worm, since synapses need contact: +143 and +125 pairs.</p></div>
+      <div class="card"><h5>3 · Remove</h5><p>The 5 neurons Witvliet did not reconstruct (116 contacts), which would otherwise count as "touching, never connected".</p></div>
+      <div class="card"><h5>4 · Refit</h5><p>All gap junctions now kept: 267 and 304 links instead of 250 and 283.</p></div>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Adult</th><th>α (own)</th><th class="num">Rules: authors' C → own C</th><th>Change</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td class="mono">15.85 → 15.85</td><td class="num">21 → 22</td><td>gained inx-8/inx-8</td></tr>
+        <tr><td>2</td><td class="mono">6.31 → 7.94</td><td class="num">22 → 22</td><td>none</td></tr>
+        <tr><td>1, at α = 0.215</td><td></td><td class="num">21 → 22</td><td>gained inx-6/che-7</td></tr>
+        <tr><td>2, at α = 0.215</td><td></td><td class="num">19 → 18</td><td>lost inx-6/inx-8</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout good"><strong>Result:</strong> z-scores correlate at <strong>0.99</strong> between the two versions of
+    C. Mismatched contacts are not why fewer rules replicate. This method can only add contacts, not remove ones that
+    differ; a full contact map would need Witvliet's 3-D reconstructions.</div>
+  </div>
+
+  <div class="tab-panel" id="chkK">
+    <p>Of the five rules the paper lists as known from experiments, the Witvliet figure shows three. The two missing ones
+    are not weak in the new worms. They have <strong>no gap junctions at all</strong> to work with.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Known rule</th><th class="num">Gap junctions where it applies<br>Cook / Witvliet 1 / 2</th><th class="num">z in Witvliet 1 / 2<br>(α = 0.215)</th><th>Shown?</th></tr></thead>
+      <tbody>
+        <tr><td>inx-19/inx-19</td><td class="num">43 / 30 / 44</td><td class="num">7.3 / 7.2</td><td>Yes, both adults</td></tr>
+        <tr><td>unc-9/unc-9</td><td class="num">159 / 62 / 68</td><td class="num">4.2 / 3.7</td><td>Yes, both adults</td></tr>
+        <tr><td>inx-6/inx-6</td><td class="num">2 / 2 / 1</td><td class="num">4.0 / −1.0</td><td>Adult 1 only</td></tr>
+        <tr><td>inx-10/inx-11</td><td class="num">3 / 0 / 0</td><td class="num">−0.6 / 0.5</td><td>No</td></tr>
+        <tr><td>inx-3/inx-3</td><td class="num">6 / 0 / 0</td><td class="num">2.3 / 2.4</td><td>No (no gap junction behind it)</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout warn"><strong>The likely reason is where Witvliet looked.</strong> Both rules depend on neurons whose
+    cell bodies sit in the tail (DVA, DVC, PVP, PVQ, PVR, PVT). Cook's worms were traced along the whole body; Witvliet
+    imaged only the head. These neurons send fibers into the head, where Witvliet records chemical synapses between some of
+    them, yet not one gap junction among the inx-3 neurons in either adult. So this most likely means "not imaged" rather
+    than "rule fails"; the location of each gap junction has not been checked. inx-6/inx-6 rests on 1–2 gap junctions,
+    both between left/right partners.</div>
+  </div>
+</section>
+
+<!-- ============================== PART V ============================== -->
+<div class="part" id="part5">
+  <div class="part-head"><span class="no">PART V</span><h2>Takeaways</h2><span class="lead">Limits, next steps, and how to rerun it</span></div>
+</div>
+
+<section class="sec" id="limits">
+  <div class="kicker">§10 · Limits</div>
+  <h3 class="title">What These Results Do Not Show</h3>
+  <div class="grid g2">
+    <div class="card"><h5>About the evidence</h5>
+      <p>• Expression is per neuron class, so same-class coupling and same-gene rules cannot be told apart (§8).</p>
+      <p>• 43 of 185 neurons have no recorded innexin, likely missing data, which adds noise.</p>
+      <p>• No correction for testing 171 gene pairs; about 4 of 19 rules could pass by chance.</p>
+      <p>• Rules on rare genes rest on a handful of gap junctions and flip with a few links.</p></div>
+    <div class="card"><h5>About the comparison</h5>
+      <p>• C and X come from the 1980s animals and are reused for Witvliet; only B is new.</p>
+      <p>• Witvliet imaged the head only, so tail gap junctions are absent (§9).</p>
+      <p>• Two adults are a small sample of worm-to-worm variation.</p>
+      <p>• Fit quality is modest everywhere (in-sample AUC 0.64–0.69), so rules describe tendencies, not a full wiring code.</p></div>
+  </div>
+</section>
+
+<section class="sec" id="next">
+  <div class="kicker">§11 · Next Steps</div>
+  <h3 class="title">Where This Could Go</h3>
+  <div class="grid g3">
+    <div class="card blue"><h5>Model the confound</h5><p>Add a same-class term: gap junction ≈ innexin rules + β × (same
+      class). A rule then counts only if it explains connections beyond class membership, while keeping all the data.</p></div>
+    <div class="card blue"><h5>Better statistics</h5><p>False-discovery-rate correction, bootstrap stability of each rule, and
+      a true held-out prediction test.</p></div>
+    <div class="card blue"><h5>Richer inputs</h5><p>Contact area instead of touch/no-touch; gap-junction size instead of 0/1;
+      CeNGEN single-cell expression covering all 25 innexins.</p></div>
+    <div class="card"><h5>Development</h5><p>Witvliet's six larval datasets: do the rules hold from birth to adulthood?</p></div>
+    <div class="card"><h5>New questions</h5><p>Mixed (heteromeric) channels, the male connectome, and predicting expression
+      from wiring.</p></div>
+    <div class="card"><h5>The lab</h5><p>inx-8/inx-13 is the best candidate for a direct test, e.g. coupling in paired
+      <em>Xenopus</em> oocytes.</p></div>
+  </div>
+</section>
+
+<section class="sec" id="reproduce">
+  <div class="kicker">§12 · Reproducibility</div>
+  <h3 class="title">Run It Yourself</h3>
+  <p>Everything is rebuilt from public raw data. The repository's <a href="https://github.com/linjc2/Connectome#how-to-run">README</a>
+  lists every command; the core steps are:</p>
+<pre><span class="c"># set up (Python 3, g++, curl)</span>
+python3 -m venv .venv &amp;&amp; source .venv/bin/activate
+pip install -r requirements.txt
+bash src/download_data.sh
+g++ -O3 -o results/bin/alpha_matrix.out src/alpha_matrix.cpp
+
+<span class="c"># reproduce the paper (Cook, alpha = 0.215)</span>
+python src/scm.py data/reference_authors/ContactSubgraphMatrix.csv data/reference_authors/GapJunctContact.csv \
+  data/reference_authors/INXExpressionJustContact.csv 0.215 results/authors_inputs
+
+<span class="c"># new worms, the same-class test, the adjusted contact map</span>
+python src/build_witvliet_B.py
+python src/compare_connectomes.py gcv
+python src/no_partner_test.py class
+python src/build_witvliet_C.py
+
+<span class="c"># figures and this website's data</span>
+python src/plot_fig5.py
+python src/build_site_data.py</pre>
+  <div class="table-wrap"><table>
+    <thead><tr><th>File</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">src/scm.py</td><td>The model: Kronecker product, ridge fit, z-scores (Python 3 port)</td></tr>
+      <tr><td class="mono">src/alpha_matrix.cpp</td><td>The authors' randomization program, unchanged</td></tr>
+      <tr><td class="mono">src/select_alpha.py</td><td>Generalized cross-validation over α</td></tr>
+      <tr><td class="mono">src/compare_connectomes.py</td><td>Rules across the four connectomes</td></tr>
+      <tr><td class="mono">src/no_partner_test.py</td><td>Refit without left/right or same-class pairs</td></tr>
+      <tr><td class="mono">src/build_witvliet_C.py</td><td>Witvliet-adjusted contact matrices</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="sec" id="glossary">
+  <div class="kicker">Reference</div>
+  <h3 class="title">Glossary</h3>
+  <dl class="gloss">
+    <dt>Gap junction</dt><dd>A direct electrical connection between two touching neurons, made of docked innexin channels. Recorded in B.</dd>
+    <dt>Hemichannel</dt><dd>Half of a gap junction: a ring of 8 innexin proteins in one neuron's membrane.</dd>
+    <dt>Same-gene / different-gene rule</dt><dd>A rule between one innexin and itself (homotypic, e.g. inx-12/inx-12) or two different innexins (heterotypic, e.g. inx-9/inx-17).</dd>
+    <dt>Neuron class</dt><dd>Neurons of the same type, e.g. AVAL and AVAR (left and right). Expression in X is recorded per class.</dd>
+    <dt>Contactome</dt><dd>Which neurons physically touch (C).</dd>
+    <dt>Biclique</dt><dd>Two groups of neurons where every member of one connects to every member of the other: the footprint of one rule.</dd>
+    <dt>Kronecker product</dt><dd>K = X ⊗ X: one row per neuron pair, one column per gene pair. Turns the model into a linear regression.</dd>
+    <dt>Ridge regression</dt><dd>Least squares plus a penalty α‖o‖² on large weights, so the solution is unique and stable.</dd>
+    <dt>α (ridge penalty)</dt><dd>The strength of that penalty; not a significance level.</dd>
+    <dt>Generalized cross-validation</dt><dd>Chooses α by estimating leave-one-out prediction error from a single fit: the score r²/τ².</dd>
+    <dt>Hat matrix H</dt><dd>The fixed matrix that turns observed data into predictions, b̂′ = H b′. Its trace is the effective number of rules.</dd>
+    <dt>z-score</dt><dd>How many standard deviations a weight sits above its value in randomized wiring. Rules: z ≥ 2.</dd>
+    <dt>Maximum-entropy null model</dt><dd>Randomized connectomes that keep each neuron's number of gap junctions and only connect touching neurons.</dd>
+  </dl>
+</section>
+
+<section class="sec" id="references">
+  <div class="kicker">Reference</div>
+  <h3 class="title">Sources</h3>
+  <ol class="refs">
+    <li>Kovács IA, Barabási DL, Barabási A-L (2020). Uncovering the genetic blueprint of the <em>C. elegans</em> nervous system. <em>PNAS</em> 117(52):33570–33577. <a href="https://doi.org/10.1073/pnas.2009093117">doi:10.1073/pnas.2009093117</a></li>
+    <li>Cook SJ et al. (2019). Whole-animal connectomes of both <em>Caenorhabditis elegans</em> sexes. <em>Nature</em> 571:63–71.</li>
+    <li>Varshney LR et al. (2011). Structural properties of the <em>Caenorhabditis elegans</em> neuronal network. <em>PLoS Comput Biol</em> 7(2):e1001066.</li>
+    <li>Witvliet D et al. (2021). Connectomes across development reveal principles of brain maturation. <em>Nature</em> 596:257–261.</li>
+    <li>Altun ZF et al. (2009). Nervous system expression of the innexin family in <em>C. elegans</em>. <em>Dev Dyn</em> 238:1936–1950.</li>
+    <li>Brittin CA et al. (2021). A multi-scale brain map derived from whole-brain volumetric reconstructions. <em>Nature</em> 591:105–110.</li>
+    <li>Barabási DL, Barabási A-L (2020). A genetic model of the connectome. <em>Neuron</em> 105(3):435–445.</li>
+  </ol>
+</section>
+
+</main>
+
+<footer>
+  <div class="container">Reproduction and extension of Kovács, Barabási &amp; Barabási (2020). Code, data and figures:
+  <a href="https://github.com/linjc2/Connectome">github.com/linjc2/Connectome</a>. Numbers on this page are generated by
+  <code>src/build_site_data.py</code> from the results in the repository.</div>
+</footer>
+
+<div class="tooltip" id="tip" role="tooltip"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -8,6 +8,8 @@ of the C. elegans nervous system", PNAS 117(52). Built from the raw data up.
 - `data/processed/` rebuilt B, C, X matrices
 - `src/` pipeline code, `results/` outputs and recreated SI figures
 - [`supplementary/`](supplementary/README.md) explanation of the model, procedure, data and terms, with graphics
+- [`docs/`](docs/index.html) the project website (GitHub Pages): an illustrated walk-through with interactive figures.
+  Preview locally with `python3 -m http.server --directory docs`; refresh its numbers with `python src/build_site_data.py`
 
 ## How to run
 
