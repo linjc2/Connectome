@@ -209,7 +209,7 @@
     box.innerHTML = "";
     const run = D.runs[state.hmData];
     const z = run[zKey(state.hmPairs, "cv")];
-    const o = run.o_cv;
+    const o = state.hmPairs === "all" ? run.o_cv : run["o_" + state.hmPairs + "_cv"];
     const showO = state.hmMetric === "o";
     const cs = 34, ml = 74, mt = 74, W = ml + cs * N + 10, H = mt + cs * N + 10;
     const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Heatmap of innexin rule z-scores", style: "max-width:720px;margin:0 auto" }, box);
@@ -236,9 +236,12 @@
         const hit = el("rect", { x: x, y: y, width: cs, height: cs, fill: "transparent" }, svg);
         hit.addEventListener("mousemove", function (ev) {
           const html = `<b>${G[i]} / ${G[j]}</b>${i === j ? " (same gene)" : ""}` +
-            row("z-score", fmt(zv, 2) + (sig ? " ✓" : "")) + row("weight O (all pairs)", fmt(o[k], 3)) +
+            row("z-score", fmt(zv, 2) + (sig ? " ✓" : "")) + row("weight O", fmt(o[k], 3)) +
             row("neurons expressing", D.neurons_per_gene[i] + (i === j ? "" : " / " + D.neurons_per_gene[j])) +
-            row("gap junctions behind it", run.gj[k]) + row("of these, same-class", run.gj_same_class[k]);
+            (state.hmPairs === "all"
+              ? row("gap junctions behind it", run.gj[k]) + row("of these, same-class", run.gj_same_class[k])
+              : row("gap junctions behind it", run.gj[k] - run.gj_same_class[k]) +
+                row("same-class, left out", run.gj_same_class[k]));
           showTip(html, ev);
         });
         hit.addEventListener("mouseleave", hideTip);

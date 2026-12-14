@@ -79,6 +79,13 @@ python src/no_partner_test.py lr
 python src/no_partner_test.py class
 ```
 
+Check the significance test: z-scores with each gap junction counted as one coin flip (the authors' variance counts
+it twice), and multiple-testing corrections (false discovery rate, Bonferroni):
+
+```bash
+python src/variance_check.py
+```
+
 Rebuild B from Cook 2019 SI 5 instead and rerun with it:
 
 ```bash

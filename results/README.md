@@ -16,6 +16,9 @@
   such as AVAL and AVAR, look genetically identical, and they are often connected. Removing these same-class pairs
   drops the significant same-gene rules from 37 to 5 across the four connectomes. The data cannot tell "neurons of a
   class connect" apart from "neurons with the same innexin connect".
+- **The significance test overstates same-gene rules.** The authors' variance counts each link twice as if independent;
+  counting it once shrinks same-gene z-scores by 29% (Cook: 19 → 15 rules). With a 5% false-discovery-rate correction
+  for testing 168 gene pairs, 10 of Cook's 19 rules remain (see the last section).
 - **Most robust different-gene rule:** inx-8/inx-13, significant in 3 of 4 connectomes once same-class pairs are
   removed.
 
@@ -321,3 +324,51 @@ Significant same-gene rules summed over the four connectomes: 37 with all pairs,
 them also removes real evidence; the test is conservative. What it shows is that this data cannot tell "neurons of a
 class connect to each other" apart from "neurons with the same innexin connect": with expression known only per class,
 the two predict the same gap junctions. Separating them needs expression that differs within a class, or experiments.
+
+## Two checks on the significance test
+
+`src/variance_check.py` reruns the z-scores of all four connectomes (each at its cross-validated alpha) and writes
+`variance_check/summary.csv` and `variance_check/zscores_onecoin_*.csv`.
+
+### 1. Each link should be counted as one coin, not two
+
+The z-score compares O with its mean and variance under the randomized ensemble, where every touching pair is linked
+with probability p<sub>ij</sub>. O = A b′ is a weighted sum of the entries of b′, and the authors' variance,
+var(O) = A² p(1 − p), assumes those entries are independent. But b′ lists every link twice, as (i, j) and (j, i),
+because B is symmetric: the two entries are one coin flip, always equal. Treating them as independent leaves out their
+covariance and understates the variance.
+
+Counting each link once (adding the two columns of A before squaring):
+- **Same-gene rules:** the standard deviation grows by exactly √2 = 1.414 (median, all four connectomes), so their
+  z-scores shrink by 29%. Both copies of a link count equally toward a same-gene rule, so the shared coin fully doubles up.
+- **Different-gene rules:** unchanged (median ratio 0.999-1.003).
+
+| Connectome | Rules z >= 2: authors → one coin | Same-gene | Lost |
+|---|---|---|---|
+| Cook | 19 → 15 | 8 → 5 | inx-13/inx-13, inx-6/inx-6, inx-7/inx-7, inx-1/inx-18 (z 1.997) |
+| Varshney | 21 → 17 | 9 → 7 | inx-18/inx-18, inx-2/inx-2, inx-11/inx-12, inx-5/inx-12 |
+| Witvliet adult 1 | 21 → 17 | 12 → 8 | inx-1/inx-1, inx-2/inx-2, inx-7/inx-7, unc-7/unc-7 |
+| Witvliet adult 2 | 22 → 21 | 8 → 7 | inx-2/inx-2 |
+
+Cook's strongest same-gene rules weaken but stay significant: inx-12/inx-12 5.6 → 4.0, inx-9/inx-9 5.0 → 3.5,
+inx-19/inx-19 3.4 → 2.4, unc-9/unc-9 3.1 → 2.2, inx-3/inx-3 2.8 → 2.0. The rest of this README (and the paper) uses
+the authors' formula, so the reproduction matches; the same correction would lower the same-gene z-scores in the
+replication and same-class results too. This points the same way as the same-class test: same-gene rules are weaker
+than the paper's z-scores suggest.
+
+### 2. Multiple testing
+
+z >= 2 (one-sided p = 0.023) is applied to 168 gene pairs (171 minus 3 undefined) without correction, so about
+168 × 0.023 = **3.8 rules would pass by chance** even if none were real. Two standard corrections:
+
+| Connectome | z >= 2 | False discovery rate 5% (Benjamini-Hochberg) | Bonferroni (z >= 3.43) |
+|---|---|---|---|
+| Cook, authors' variance | 19 | 10 | 3: inx-12/inx-12, inx-9/inx-9, inx-19/inx-19 |
+| Cook, one coin per link | 15 | 3 | 3: inx-12/inx-12, inx-9/inx-9, inx-10/inx-3 |
+| Varshney, authors / one coin | 21 / 17 | 14 / 12 | 7 / 3 |
+| Witvliet adult 1, authors / one coin | 21 / 17 | 17 / 10 | 8 / 6 |
+| Witvliet adult 2, authors / one coin | 22 / 21 | 12 / 8 | 8 / 6 |
+
+The 3.8 is approximate: it assumes no rule is real (if many are, fewer false passes are expected) and treats the
+tests as independent, which they are not. The paper uses z to rank rules for experiments rather than as proof;
+rules near z = 2 are best read as candidates.

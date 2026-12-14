@@ -48,6 +48,7 @@ for key, (b_path, folder, a_cv, np_name) in RUNS.items():
         run[f"z_{tag}"] = tri(load(f"{folder}/zscores_{a}.csv"), 2)
         run[f"o_{tag}"] = tri(load(f"{folder}/rule_matrix_{a}.csv"), 3)
         run[f"z_noclass_{tag}"] = tri(load(f"results/no_partners_class/{np_name}_{a}/zscores_{a}.csv"), 2)
+        run[f"o_noclass_{tag}"] = tri(load(f"results/no_partners_class/{np_name}_{a}/rule_matrix_{a}.csv"), 3)
         run[f"z_nolr_{tag}"] = tri(load(f"results/no_partners/{np_name}_{a}/zscores_{a}.csv"), 2)
     run["gj"] = evidence(B)
     run["gj_same_class"] = evidence(B, SAME_CLASS)

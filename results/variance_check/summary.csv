@@ -1,0 +1,9 @@
+connectome,alpha,variance,tests,expected_by_chance,z_ge_2,z_ge_2_same_gene,fdr5,bonferroni
+cook,0.215,authors,168,3.82,19,8,10,3
+cook,0.215,one coin per link,168,3.82,15,5,3,3
+varshney,0.12,authors,168,3.82,21,9,14,7
+varshney,0.12,one coin per link,168,3.82,17,7,12,3
+witvliet_adult1,15.849,authors,168,3.82,21,12,17,8
+witvliet_adult1,15.849,one coin per link,168,3.82,17,8,10,6
+witvliet_adult2,6.3096,authors,168,3.82,22,8,12,8
+witvliet_adult2,6.3096,one coin per link,168,3.82,21,7,8,6

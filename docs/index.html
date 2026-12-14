@@ -245,9 +245,35 @@
   <p>Least squares needs the 324 × 324 matrix K′ᵀK′ to be invertible, but its rank is only <strong>282</strong>: 42
   directions in the weights are not pinned down by the data. Two genes, inx-5 and inx-11, are expressed only in one
   neuron (DVC), so the data cannot tell them apart; several genes are expressed in four neurons or fewer.</p>
+  <details><summary>What "rank 282" means: an example</summary><div class="inner">
+    <p>Rank counts how many independent pieces of information the data gives about the weights. 324 − 282 = 42
+    combinations of weights can change without changing a single prediction. Because inx-5 and inx-11 are only ever
+    expressed together (in DVC), every pair that switches on rule inx-5/inx-10 also switches on inx-11/inx-10, so
+    predictions depend only on their <strong>sum</strong>:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th class="num">O[inx-5, inx-10]</th><th class="num">O[inx-11, inx-10]</th><th class="num">Sum: what the data sees</th></tr></thead>
+      <tbody><tr><td class="num">0.78</td><td class="num">0.78</td><td class="num">1.56</td></tr>
+      <tr><td class="num">1.56</td><td class="num">0</td><td class="num">1.56</td></tr>
+      <tr><td class="num">5.00</td><td class="num">−3.44</td><td class="num">1.56</td></tr></tbody>
+    </table></div>
+    <p>All three fit equally well, so least squares has infinitely many answers. Ridge picks the one with the smallest
+    weights, the even split, which is why the inx-5 and inx-11 rows of O are identical.</p>
+  </div></details>
   <h4>The fix: a penalty on large weights</h4>
   <div class="eq">minimize ‖b′ − K′o‖² + α ‖o‖² &nbsp;&nbsp;⇒&nbsp;&nbsp; <strong>o = (K′ᵀK′ + αI)⁻¹ K′ᵀ b′</strong>
     <span class="note">Adding α to the diagonal makes the matrix invertible. Rules with little data behind them are pulled toward 0.</span></div>
+  <details><summary>Why adding α to the diagonal makes the matrix invertible</summary><div class="inner">
+    <p>A matrix cannot be inverted when some direction is squashed to zero. K′ᵀK′ stretches each direction by an
+    eigenvalue that is never negative (it is a squared length, ‖K′v‖²): 282 are positive and 42 are exactly 0, the
+    undetermined directions above. Adding αI adds α in <em>every</em> direction, so every eigenvalue moves up by α and
+    none is left at 0. For two genes always expressed together:</p>
+<pre>A      = [1  1]    det = 1 − 1 = 0            not invertible
+         [1  1]
+A + αI = [1+α  1 ]  det = (1+α)² − 1 = 2α + α²  invertible for any α &gt; 0
+         [ 1  1+α]</pre>
+    <p>It is the diagonal because the penalty α(o<sub>1</sub>² + … + o<sub>324</sub>²) treats each weight on its own:
+    its derivative adds α·o<sub>k</sub> to each weight's own equation and nothing to the others.</p>
+  </div></details>
   <figure class="img">
     <img src="assets/ridge_path.png" alt="Rule weights as a function of the ridge penalty alpha" loading="lazy">
     <figcaption><strong>The ridge path.</strong> Each line is one rule's weight as α grows. Rules backed by many touching pairs
@@ -312,9 +338,40 @@
       <tr><td>unc-9/unc-9</td><td class="num">0.06 (tiny)</td><td class="num sig">3.1</td><td>85 neurons express unc-9, so even a small effect is consistent</td></tr>
     </tbody>
   </table></div>
-  <div class="callout warn"><strong>A caveat built into the method.</strong> 171 gene pairs are tested with no correction for
-  multiple testing, so about 4 of the 19 rules could pass z ≥ 2 by chance alone. The paper uses z to rank rules for
-  experiments; agreement between independent connectomes is the stronger test, which is what Part IV adds.</div>
+  <h4>Our check 1: each link is one coin, not two</h4>
+  <p>The variance step assumes the entries of b′ are independent coins. But b′ lists every link twice, as (i, j) and
+  (j, i), and those two entries are always equal: one coin, counted twice. Leaving out that overlap understates the
+  spread of the weights. For different-gene rules the effect is negligible; for <strong>same-gene rules</strong>, where
+  both copies count equally, the standard deviation is <strong>√2 = 1.41 times larger</strong>, so their z-scores
+  shrink by 29%.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Connectome</th><th class="num">Rules z ≥ 2: paper's formula → one coin per link</th><th class="num">Same-gene</th><th>No longer significant</th></tr></thead>
+    <tbody>
+      <tr><td>Cook</td><td class="num">19 → 15</td><td class="num">8 → 5</td><td>inx-13/inx-13, inx-6/inx-6, inx-7/inx-7, inx-1/inx-18 (z 1.997)</td></tr>
+      <tr><td>Varshney</td><td class="num">21 → 17</td><td class="num">9 → 7</td><td>inx-18/inx-18, inx-2/inx-2, inx-11/inx-12, inx-5/inx-12</td></tr>
+      <tr><td>Witvliet adult 1</td><td class="num">21 → 17</td><td class="num">12 → 8</td><td>inx-1/inx-1, inx-2/inx-2, inx-7/inx-7, unc-7/unc-7</td></tr>
+      <tr><td>Witvliet adult 2</td><td class="num">22 → 21</td><td class="num">8 → 7</td><td>inx-2/inx-2</td></tr>
+    </tbody>
+  </table></div>
+  <p>Cook's strongest same-gene rules weaken but survive: inx-12/inx-12 5.6 → 4.0, inx-9/inx-9 5.0 → 3.5, inx-19/inx-19
+  3.4 → 2.4, unc-9/unc-9 3.1 → 2.2. Everywhere else on this page the z-scores use the paper's formula, so the
+  reproduction matches.</p>
+
+  <h4>Our check 2: many tests at once</h4>
+  <p>A pair with no real effect still reaches z ≥ 2 about 2.3% of the time. Testing 168 gene pairs (171 minus 3 undefined)
+  means <strong>about 3.8 pass by chance</strong> even if no rule were real, and the paper applies no correction. Two
+  standard corrections:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Cook</th><th class="num">z ≥ 2</th><th class="num">False discovery rate 5%</th><th>Bonferroni (z ≥ 3.43)</th></tr></thead>
+    <tbody>
+      <tr><td>Paper's variance</td><td class="num">19</td><td class="num">10</td><td>inx-12/inx-12, inx-9/inx-9, inx-19/inx-19</td></tr>
+      <tr><td>One coin per link</td><td class="num">15</td><td class="num">3</td><td>inx-12/inx-12, inx-9/inx-9, inx-10/inx-3</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout warn"><strong>How to read this.</strong> The false discovery rate keeps the expected share of chance
+  passes among the reported rules below 5%; Bonferroni demands that none pass by chance. The paper uses z to rank rules
+  for experiments rather than as proof, so rules near z = 2 are best read as <strong>candidates</strong>. Agreement
+  between independent connectomes is the stronger test, which is what Part IV adds.</div>
 </section>
 
 <!-- ============================== PART III ============================== -->
@@ -335,7 +392,7 @@
   </div>
 
   <figure>
-    <div class="fig-title">Rule explorer: z-scores of all 171 innexin pairs</div>
+    <div class="fig-title">Rule explorer: all 171 innexin pairs</div>
     <div class="controls">
       <span><span class="lbl">Connectome</span><span class="seg" id="hmData">
         <button data-v="cook" class="on">Cook</button><button data-v="varshney">Varshney</button><button data-v="w1">Witvliet 1</button><button data-v="w2">Witvliet 2</button></span></span>
@@ -474,6 +531,16 @@
   <p>We removed these pairs from the contact matrix (so from both the fit and the randomization) and refit all four
   connectomes, first without the 83 left/right partner pairs, then without all 160 same-class pairs (which also covers
   classes like the six IL1 neurons).</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Setting</th><th class="num">Pairs removed</th><th class="num">Of these, touching</th><th>Example</th><th class="num">Gap junctions removed<br>Cook / Varshney / Witv. 1 / 2</th></tr></thead>
+    <tbody>
+      <tr><td><strong>All</strong></td><td class="num">0</td><td class="num">—</td><td>—</td><td class="num">0</td></tr>
+      <tr><td><strong>Without left/right partners</strong></td><td class="num">83</td><td class="num">64</td><td>AVAL–AVAR</td><td class="num">38 / 36 / 30 / 31</td></tr>
+      <tr><td><strong>Without same-class pairs</strong></td><td class="num">160</td><td class="num">113</td><td>the above, plus IL1DL–IL1VL</td><td class="num">56 / 50 / 47 / 46</td></tr>
+    </tbody>
+  </table></div>
+  <p>Pairs of neurons that share genes but belong to <em>different</em> classes, such as AVAL and AVBL, stay in every
+  setting: those are the comparisons that actually test a genetic rule.</p>
   <figure>
     <div class="fig-title">Significant rules summed over the four connectomes</div>
     <div class="chart" id="classBars"></div>
@@ -507,7 +574,8 @@
 
 <section class="sec" id="checks">
   <div class="kicker">§9 · Two Checks on the Witvliet Results</div>
-  <h3 class="title">Is the Weak Replication an Artifact of the Data?</h3>
+  <h3 class="title">Are the Failures Caused by Data Problems?</h3>
+  <p class="lede">Only 5–8 of the 19 rules hold in the new worms. Some failures could come from how the Witvliet data differs, not from the rules. Two checks:</p>
   <div class="tabs" id="checkTabs"><button class="on" data-t="chkC">A · A contact map for the new worms</button><button data-t="chkK">B · Why 2 known rules are missing</button></div>
 
   <div class="tab-panel on" id="chkC">
@@ -568,13 +636,14 @@
     <div class="card"><h5>About the evidence</h5>
       <p>• Expression is per neuron class, so same-class coupling and same-gene rules cannot be told apart (§8).</p>
       <p>• 43 of 185 neurons have no recorded innexin, likely missing data, which adds noise.</p>
-      <p>• No correction for testing 171 gene pairs; about 4 of 19 rules could pass by chance.</p>
+      <p>• No correction for testing 168 gene pairs (about 3.8 chance passes); with a 5% false discovery rate, 10 of 19 remain (§5).</p>
+      <p>• The paper's variance formula counts each link twice, overstating same-gene z-scores by about 41% (§5).</p>
       <p>• Rules on rare genes rest on a handful of gap junctions and flip with a few links.</p></div>
     <div class="card"><h5>About the comparison</h5>
       <p>• C and X come from the 1980s animals and are reused for Witvliet; only B is new.</p>
       <p>• Witvliet imaged the head only, so tail gap junctions are absent (§9).</p>
       <p>• Two adults are a small sample of worm-to-worm variation.</p>
-      <p>• Fit quality is modest everywhere (in-sample AUC 0.64–0.69), so rules describe tendencies, not a full wiring code.</p></div>
+      <p>• Fit quality is modest everywhere: AUC 0.64–0.69, i.e. a connected pair outscores an unconnected one about two times in three (0.5 is a coin flip). Measured in-sample, so slightly optimistic.</p></div>
   </div>
 </section>
 
@@ -616,6 +685,7 @@ python src/build_witvliet_B.py
 python src/compare_connectomes.py gcv
 python src/no_partner_test.py class
 python src/build_witvliet_C.py
+python src/variance_check.py
 
 <span class="c"># figures and this website's data</span>
 python src/plot_fig5.py
@@ -629,6 +699,7 @@ python src/build_site_data.py</pre>
       <tr><td class="mono">src/compare_connectomes.py</td><td>Rules across the four connectomes</td></tr>
       <tr><td class="mono">src/no_partner_test.py</td><td>Refit without left/right or same-class pairs</td></tr>
       <tr><td class="mono">src/build_witvliet_C.py</td><td>Witvliet-adjusted contact matrices</td></tr>
+      <tr><td class="mono">src/variance_check.py</td><td>Variance with one coin per link; multiple-testing corrections</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -649,6 +720,9 @@ python src/build_site_data.py</pre>
     <dt>Generalized cross-validation</dt><dd>Chooses α by estimating leave-one-out prediction error from a single fit: the score r²/τ².</dd>
     <dt>Hat matrix H</dt><dd>The fixed matrix that turns observed data into predictions, b̂′ = H b′. Its trace is the effective number of rules.</dd>
     <dt>z-score</dt><dd>How many standard deviations a weight sits above its value in randomized wiring. Rules: z ≥ 2.</dd>
+    <dt>Rank</dt><dd>How many independent directions a matrix pins down. K′ᵀK′ has rank 282 of 324: 42 combinations of weights are not determined by the data.</dd>
+    <dt>False discovery rate</dt><dd>A correction for testing many pairs at once: keeps the expected share of chance passes among reported rules below a set level, e.g. 5%.</dd>
+    <dt>AUC</dt><dd>Area under the ROC curve: the chance that a randomly chosen connected pair gets a higher predicted score than a randomly chosen unconnected one. 0.5 is a coin flip, 1 is perfect.</dd>
     <dt>Maximum-entropy null model</dt><dd>Randomized connectomes that keep each neuron's number of gap junctions and only connect touching neurons.</dd>
   </dl>
 </section>

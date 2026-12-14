@@ -169,7 +169,10 @@ $$z_{ab} = \frac{O_{ab} - \text{mean}(O^\text{rand}_{ab})}{\text{sd}(O^\text{ran
 A rule is called significant if **z ≥ 2**, the paper's threshold, which counts only rules that connect *more* than
 chance. That is a **one-sided** test: if z is roughly normal, z ≥ 2 corresponds to p ≈ 0.023 (|z| ≥ 2, two-sided, would
 be p ≈ 0.046). Cook gives 19 such rules. Two caveats: no p-values are computed (the normal approximation is assumed), and
-there is no correction for testing 171 gene pairs, so about 4 of the 19 could pass by chance. The paper uses z to rank
+there is no correction for testing 171 gene pairs, so about 4 of the 19 could pass by chance. Two checks of our own (`src/variance_check.py`, [`results/README.md`](../results/README.md#two-checks-on-the-significance-test)):
+with a 5% false-discovery-rate correction 10 of the 19 rules remain; and the variance formula counts each link twice
+(b′ holds both (i, j) and (j, i)) as if they were independent, which understates the spread of same-gene rules by √2.
+Counting each link once leaves 15 rules. The paper uses z to rank
 rules for experimental validation; agreement between two connectomes (step 7) is the stronger test.
 
 **7. Robustness.** Steps 2–6 are repeated on the Varshney connectome, a separate reconstruction from the same
@@ -428,6 +431,14 @@ junctions. Reporters can miss expression, one likely reason 43 neurons show no i
   are those with z ≥ 2 (one-sided, positive only); |z| ≥ 2 is used only for the "sig." series of SI Fig. S5.
 - **Eigenvalue (of O):** O has both positive and negative eigenvalues (SI Fig. S5), so the rules cannot be explained by
   "similar neurons connect" alone; some rules join different genes or keep genes apart.
+- **AUC (area under the ROC curve):** how well predicted scores separate connected from unconnected touching pairs:
+  the chance that a randomly chosen connected pair scores higher than a randomly chosen unconnected one. 0.5 is a coin
+  flip, 1 is perfect. Ours are 0.64-0.69, measured in-sample (on the data used for fitting), so slightly optimistic.
+- **Multiple testing / false discovery rate:** testing many gene pairs at z >= 2 lets some pass by chance (about 3.8 of
+  168). The Benjamini-Hochberg false discovery rate keeps the expected share of chance passes among reported rules
+  below a set level (e.g. 5%); Bonferroni demands that none pass by chance (z >= 3.43 here).
+- **Rank:** the number of independent directions a matrix pins down. K′ᵀK′ has rank 282 of 324, so 42 combinations of
+  weights (such as moving weight between inx-5 and inx-11) leave every prediction unchanged.
 - **Generative model:** a model that explains how data could be produced and can generate new data like it.
 
 ## Common questions
