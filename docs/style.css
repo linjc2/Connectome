@@ -297,3 +297,9 @@ footer { border-top: 2px solid var(--border-strong); margin-top: 48px; padding: 
   dl.gloss dd { margin-bottom: 8px; }
   .part-head .lead { display: none; }
 }
+
+/* Results scorecard */
+#scorecard th, #scorecard td { padding: 7px 7px; }
+#scorecard table { font-size: 13.5px; }
+#scorecard th { white-space: normal; vertical-align: bottom; line-height: 1.3; }
+#scorecard td:last-child { white-space: nowrap; }

@@ -54,6 +54,14 @@ for key, (b_path, folder, a_cv, np_name) in RUNS.items():
     run["gj_same_class"] = evidence(B, SAME_CLASS)
     data["runs"][key] = run
 
+# significance checks (src/variance_check.py): one coin per link, and the 5% false-discovery-rate set
+from variance_check import corrections
+VC = {"cook": "cook", "varshney": "varshney", "w1": "witvliet_adult1", "w2": "witvliet_adult2"}
+for key, name in VC.items():
+    a = float(RUNS[key][2])
+    data["runs"][key]["z_onecoin_cv"] = tri(load(f"results/variance_check/zscores_onecoin_{name}_{a:.4f}.csv"), 2)
+    data["runs"][key]["fdr_cv"] = sorted(int(k) for k in corrections(load(f"{RUNS[key][1]}/zscores_{RUNS[key][2]}.csv")[IU])["fdr"])
+
 for k, a in ((1, "15.8490"), (2, "7.9430")):
     data["runs"][f"w{k}"]["z_ownC_cv"] = tri(load(f"results/witvliet_adult{k}_ownC/zscores_{a}.csv"), 2)
     data["runs"][f"w{k}"]["z_ownC_fixed"] = tri(load(f"results/witvliet_adult{k}_ownC/zscores_0.2150.csv"), 2)

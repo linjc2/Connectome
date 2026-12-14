@@ -386,7 +386,57 @@
       `<span><span class="sw" style="background:${colors.diff};border-radius:2px"></span>Different-gene rules (e.g. inx-8/inx-13)</span>`;
   }
 
+  /* ---------- §5 results scorecard ---------- */
+  function drawScorecard() {
+    const box = document.getElementById("scorecard");
+    if (!box) return;
+    const filt = state.scFilter || "all";
+    const sig = function (v) { return v !== null && v !== undefined && v >= 2; };
+    const count = function (k, key) { return RUNS.filter(function (r) { return sig(D.runs[r.key][key][k]); }).length; };
+    const fdr = function (k) { return RUNS.filter(function (r) { return D.runs[r.key].fdr_cv.indexOf(k) >= 0; }).length; };
+    const rows = [];
+    for (let i = 0; i < N; i++) for (let j = i; j < N; j++) {
+      const k = idx(i, j), n = count(k, "z_cv"), paper = sig(D.runs.cook.z_cv[k]);
+      if (n < 2 && !paper) continue;
+      const checks = [count(k, "z_onecoin_cv"), count(k, "z_noclass_cv"), fdr(k)];
+      rows.push({ i: i, j: j, k: k, n: n, paper: paper, checks: checks,
+        passed: checks.filter(function (c) { return c >= 2; }).length });
+    }
+    const shown = rows.filter(function (r) {
+      return filt === "all" || (filt === "paper" && r.paper) || (filt === "same" && r.i === r.j) || (filt === "diff" && r.i !== r.j);
+    }).sort(function (a, b) { return (b.passed - a.passed) || (b.n - a.n) || (a.k - b.k); });
+    const zc = function (v) {
+      if (v === null) return '<td class="num">—</td>';
+      return `<td class="num${v >= 2 ? " sig" : ""}">${v.toFixed(1)}</td>`;
+    };
+    let html = '<table><thead><tr><th>Rule</th><th>Paper</th><th class="num">Cook</th><th class="num">Varshney</th>' +
+      '<th class="num">Witv. 1</th><th class="num">Witv. 2</th><th class="num">Of 4</th><th class="num">Link once</th>' +
+      '<th class="num">No same-class</th><th class="num">FDR 5%</th><th>Holds up</th></tr></thead><tbody>';
+    shown.forEach(function (r) {
+      const dots = r.checks.map(function (c) { return c >= 2 ? "●" : "○"; }).join(" ");
+      html += `<tr data-k="${r.k}"><td style="white-space:nowrap"><strong>${G[r.i]}/${G[r.j]}</strong></td><td>${r.paper ? "✓" : ""}</td>` +
+        RUNS.map(function (run) { return zc(D.runs[run.key].z_cv[r.k]); }).join("") +
+        `<td class="num"><strong>${r.n}</strong></td>` + r.checks.map(function (c) { return `<td class="num">${c}</td>`; }).join("") +
+        `<td class="mono" style="color:var(--accent)">${dots}</td></tr>`;
+    });
+    html += "</tbody></table>";
+    box.innerHTML = html;
+    box.querySelectorAll("tr[data-k]").forEach(function (tr) {
+      const k = +tr.dataset.k;
+      tr.addEventListener("mousemove", function (ev) {
+        let h = "<b>Gap junctions where the rule applies</b>";
+        RUNS.forEach(function (run) {
+          const R = D.runs[run.key];
+          h += row(run.name, R.gj[k] + (R.gj_same_class[k] ? ` (${R.gj_same_class[k]} same-class)` : ""));
+        });
+        showTip(h, ev);
+      });
+      tr.addEventListener("mouseleave", hideTip);
+    });
+  }
+
   function renderAll() {
+    drawScorecard();
     drawBiclique();
     drawGCV();
     drawHeatmap();
@@ -398,6 +448,7 @@
   seg("hmPairs", drawHeatmap);
   seg("trAlpha", drawTracker);
   seg("trPairs", drawTracker);
+  seg("scFilter", drawScorecard);
   renderAll();
   let lastNarrow = document.getElementById("gcvChart").clientWidth < 620, timer = null;
   window.addEventListener("resize", function () {

@@ -317,6 +317,8 @@ A + αI = [1+α  1 ]  det = (1+α)² − 1 = 2α + α²  invertible for any α &
 <section class="sec" id="significance">
   <div class="kicker">§5 · Significance</div>
   <h3 class="title">Is a Weight Larger Than Random Wiring Would Give?</h3>
+  <div class="tabs" id="sigTabs"><button class="on" data-t="sigMethod">How it works</button><button data-t="sigChecks">Our checks</button><button data-t="sigResults">Results: all significant findings</button></div>
+  <div class="tab-panel on" id="sigMethod">
   <p>A large weight could be a coincidence, for example if a gene happens to be common among neurons that touch many
   others. The model compares each weight with its value in <strong>randomized connectomes</strong> that keep two things
   fixed: each neuron's number of gap junctions, and the rule that only touching neurons connect.</p>
@@ -338,7 +340,9 @@ A + αI = [1+α  1 ]  det = (1+α)² − 1 = 2α + α²  invertible for any α &
       <tr><td>unc-9/unc-9</td><td class="num">0.06 (tiny)</td><td class="num sig">3.1</td><td>85 neurons express unc-9, so even a small effect is consistent</td></tr>
     </tbody>
   </table></div>
-  <h4>Our check 1: each link is one coin, not two</h4>
+  </div>
+  <div class="tab-panel" id="sigChecks">
+  <h4 style="margin-top:6px">Our check 1: each link is one coin, not two</h4>
   <p>The variance step assumes the entries of b′ are independent coins. But b′ lists every link twice, as (i, j) and
   (j, i), and those two entries are always equal: one coin, counted twice. Leaving out that overlap understates the
   spread of the weights. For different-gene rules the effect is negligible; for <strong>same-gene rules</strong>, where
@@ -372,6 +376,47 @@ A + αI = [1+α  1 ]  det = (1+α)² − 1 = 2α + α²  invertible for any α &
   passes among the reported rules below 5%; Bonferroni demands that none pass by chance. The paper uses z to rank rules
   for experiments rather than as proof, so rules near z = 2 are best read as <strong>candidates</strong>. Agreement
   between independent connectomes is the stronger test, which is what Part IV adds.</div>
+  </div>
+  <div class="tab-panel" id="sigResults">
+  <p>Everything this project found, in one place. The cards summarize the main results; the table below lists every rule
+  that is significant in at least two of the four connectomes, or is one of the paper's 19, and how it fares under each
+  check. Details are in the sections linked.</p>
+  <div class="grid g2">
+    <div class="card good"><h5>Reproduction · §6</h5><p><strong>Exact.</strong> All 19 rules, the 12 shared with Varshney,
+      all six SI tables and Fig. 5 match the paper; both gap-junction inputs rebuilt from raw data with 0 differences.</p></div>
+    <div class="card good"><h5>Replication · §7</h5><p><strong>Same-gene rules carry over.</strong> inx-12/inx-12,
+      inx-19/inx-19 and unc-9/unc-9 are significant in all four connectomes; 5–8 of the 19 hold in each new worm.</p></div>
+    <div class="card bad"><h5>Different-gene rules · §7</h5><p><strong>Mostly do not carry over.</strong> The inx-10 hub
+      vanishes in the new worms; only inx-9/inx-17 is significant in all four, and only at each one's own α.</p></div>
+    <div class="card bad"><h5>Same-class confound · §8</h5><p><strong>Same-gene rules rest on same-class pairs.</strong>
+      Leaving those pairs out drops significant same-gene results from 37 to 5 across the four connectomes.</p></div>
+    <div class="card warn"><h5>Significance test · this section</h5><p><strong>Overstated for same-gene rules.</strong>
+      Counting each link once shrinks their z-scores by 29% (Cook: 19 → 15 rules); a 5% false-discovery-rate correction
+      leaves 10 of 19.</p></div>
+    <div class="card"><h5>Data checks · §9</h5><p><strong>Not the main cause.</strong> Witvliet's own contact map changes
+      almost nothing (z correlation 0.99); two known rules are missing because their gap junctions lie in the tail,
+      outside Witvliet's images.</p></div>
+    <div class="card good"><h5>Sturdiest rules · table below</h5><p>Six rules stay significant in at least two connectomes
+      under all three checks: <strong>inx-19/inx-19</strong>, three <strong>che-7</strong> rules (with inx-17, inx-2,
+      inx-6), and inx-1 with inx-5 and inx-11 (Varshney and Witvliet 2; they rest on a single neuron, DVC). inx-8/inx-13 is the strongest different-gene
+      rule once same-class pairs are removed (3 of 4).</p></div>
+    <div class="card"><h5>Fit · §10</h5><p><strong>Modest.</strong> AUC 0.64–0.69: innexin rules describe a tendency, not a
+      complete wiring code.</p></div>
+  </div>
+  <figure>
+    <div class="fig-title">Scorecard: every significant rule and how it holds up</div>
+    <div class="controls">
+      <span><span class="lbl">Show</span><span class="seg" id="scFilter">
+        <button data-v="all" class="on">All</button><button data-v="paper">Paper's 19</button><button data-v="same">Same-gene</button><button data-v="diff">Different-gene</button></span></span>
+    </div>
+    <div class="table-wrap" id="scorecard"></div>
+    <figcaption>z-scores at each connectome's own α (paper's formula); <strong>bold red</strong> = significant (z ≥ 2).
+    "Of 4" counts significant connectomes. The three check columns count connectomes where the rule stays significant
+    when <strong>each link is counted once</strong>, <strong>without same-class pairs</strong>, and under a <strong>5%
+    false discovery rate</strong>. <strong>Holds up</strong> marks each check passed in at least 2 of 4 connectomes (●).
+    Sorted by checks passed, then by connectomes. Hover a row for the gap junctions behind it.</figcaption>
+  </figure>
+  </div>
 </section>
 
 <!-- ============================== PART III ============================== -->
